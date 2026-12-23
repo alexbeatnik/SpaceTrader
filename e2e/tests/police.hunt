@@ -1,0 +1,22 @@
+@title: police
+@context: Once a patrol has been fired on, there is no inspection to submit to and no bribe to offer.
+@tags: regression
+@import: * from '../lib/env.hunt'
+@var: {galaxy} = 15
+@var: {home} = Callisto
+@var: {target} = Erebus
+
+STEP 1: Meet a patrol
+    USE Menu.NewVoyage
+    USE Voyage.FillHoldWithWater
+    USE Voyage.Jump
+    WAIT FOR 'Submit to inspection' to be visible
+    VERIFY that 'Offer a bribe' is present
+
+STEP 2: Open fire
+    CLICK the 'Fire' button
+    VERIFY that 'You have opened fire on the law' is present
+    VERIFY that 'Submit to inspection' is NOT present
+    VERIFY that 'Offer a bribe' is NOT present
+
+DONE.

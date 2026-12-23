@@ -15,4 +15,6 @@ export type UpdateStatus =
   | { state: 'available'; version: string }
   | { state: 'downloading'; version: string; percent: number }
   | { state: 'ready'; version: string }
+  /** A newer version exists, but this host can only point the player at it. */
+  | { state: 'manual'; version: string }
   | { state: 'error'; message: string }

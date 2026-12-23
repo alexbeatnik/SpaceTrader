@@ -3,6 +3,7 @@ import { useGameStore } from '../store/gameStore'
 import { useI18n } from '../hooks/useI18n'
 import {
   maxLoan,
+  insurancePremium,
   fineToClear,
   notoriety,
   sentenceDays,
@@ -60,6 +61,7 @@ export function BankScreen(): React.JSX.Element {
             <input
               type="number"
               value={loanAmt}
+              aria-label={t('bank.getLoan')}
               className="stepper-wide"
               onChange={(e) => setLoanAmt(Math.max(0, Math.min(available, Math.floor(Number(e.target.value) || 0))))}
             />
@@ -72,6 +74,7 @@ export function BankScreen(): React.JSX.Element {
             <input
               type="number"
               value={payAmt}
+              aria-label={t('bank.payDebt')}
               className="stepper-wide"
               onChange={(e) =>
                 setPayAmt(Math.max(0, Math.min(game.debt, game.credits, Math.floor(Number(e.target.value) || 0))))
@@ -93,6 +96,14 @@ export function BankScreen(): React.JSX.Element {
               ) : (
                 <span className="muted">{t('bank.insuranceInactive')}</span>
               )}
+            </span>
+          </div>
+          {/* Quoted before signing too: the price was nowhere on the screen. */}
+          <div className="kv">
+            <span className="k">{t('bank.premium')}</span>
+            <span className="v">
+              {fmt(game.insurance ? insurancePremium(game) : insurancePremium({ ...game, noClaim: 0 }))}{' '}
+              {t('common.cr')}
             </span>
           </div>
           {game.insurance && (

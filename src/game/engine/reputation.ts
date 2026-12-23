@@ -92,6 +92,8 @@ export function wantedByLaw(state: GameState): boolean {
   return notoriety(state) >= WANTED_THRESHOLD
 }
 
+/** Karma lost for opening fire on a police patrol, whether or not it goes down. */
+export const POLICE_ASSAULT_KARMA = 2
 /** Karma lost for opening fire on a civilian hauler. */
 export const PIRACY_KARMA = 3
 

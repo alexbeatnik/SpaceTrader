@@ -1,4 +1,5 @@
 import { useI18n } from '../hooks/useI18n'
+import { useGameStore } from '../store/gameStore'
 import { UpdatePanel } from '../components/UpdatePanel'
 
 // The window-open handler in the main process routes any target="_blank" link
@@ -10,6 +11,7 @@ const LICENSE = 'Apache-2.0'
 
 export function AboutScreen(): React.JSX.Element {
   const { t } = useI18n()
+  const seed = useGameStore((s) => s.game?.seed)
 
   return (
     <div>
@@ -53,6 +55,12 @@ export function AboutScreen(): React.JSX.Element {
             <span className="k">{t('about.licenseLabel')}</span>
             <span className="v">{LICENSE}</span>
           </div>
+          {seed !== undefined && (
+            <div className="kv">
+              <span className="k">{t('menu.galaxyCode')}</span>
+              <span className="v">{seed}</span>
+            </div>
+          )}
         </div>
 
         <div className="muted about-disclaimer">{t('about.disclaimer')}</div>

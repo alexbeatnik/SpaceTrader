@@ -48,6 +48,8 @@ export function UpdatePanel(): React.JSX.Element | null {
         return t('update.downloading', { percent: status.percent })
       case 'ready':
         return t('update.ready', { version: status.version })
+      case 'manual':
+        return t('update.manual', { version: status.version })
       case 'error':
         return t('update.error')
       case 'unsupported':
@@ -58,12 +60,12 @@ export function UpdatePanel(): React.JSX.Element | null {
   })()
 
   const tone =
-    status.state === 'ready' ? 'pos' : status.state === 'error' ? 'neg' : 'muted'
+    status.state === 'ready' || status.state === 'manual' ? 'pos' : status.state === 'error' ? 'neg' : 'muted'
 
   return (
     <div className="panel panel-pad about-section">
       <h3>🔄 {t('update.title')}</h3>
-      <p>{t('update.blurb')}</p>
+      <p>{t(updates.automatic ? 'update.blurb' : 'update.blurbManual')}</p>
       <div className={`update-line ${tone}`}>{line}</div>
       {status.state === 'downloading' && (
         <div className="meter" style={{ marginTop: 8 }}>
@@ -74,6 +76,10 @@ export function UpdatePanel(): React.JSX.Element | null {
         {status.state === 'ready' ? (
           <button className="btn btn-primary" onClick={() => void updates.install()}>
             ⟳ {t('update.restart')}
+          </button>
+        ) : status.state === 'manual' ? (
+          <button className="btn btn-primary" onClick={() => void updates.install()}>
+            {t('update.download')}
           </button>
         ) : (
           <button

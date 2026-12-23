@@ -58,7 +58,7 @@ Core systems implemented:
   scoop fuel straight into the tank) — but raiders may jump an exposed operation.
 - **Travel** — fuel-limited warp jumps across an interactive star chart, plus
   wormhole shortcuts. Each jump plays an animated **warp transition** you sit
-  through — no skipping — with streaking stars, your ship, the distance and the
+  through — it can be sped up ×5, never skipped — with streaking stars, your ship, the distance and the
   day, so travel is never instantaneous.
 - **Unmapped wormholes** — besides the surveyed pairs, some systems hold a hole
   in the floor with no charted far end. It costs no fuel and no tax, and where it
@@ -69,8 +69,14 @@ Core systems implemented:
   back over the lip of the well or it does not. Survive and you lose hull plate
   and days to a clock that was not yours; fail, and the escape pod is the only
   thing that comes back — if you bought one.
-- **Star chart** — interactive map with a fuel-range ring, wormhole links, and
-  **pulsing markers on active quest destinations** (with where each job was taken
+- **A living galaxy** — wars, plagues and failed harvests burn out and break out
+  somewhere else while you fly, so yesterday's best run is not for ever. The
+  market remembers which planet you have visited paid best for each good.
+- **Galaxy codes** — type a number when starting a voyage to fly that exact
+  galaxy; the code of the current one is on the About screen.
+- **Star chart** — interactive map with a fuel-range ring, wormhole links,
+  the black hole risk of the leg you are weighing up,
+  and **pulsing markers on active quest destinations** (with where each job was taken
   and its reward). A marker glows **dim** while you lack the goods needed for
   that job's hand-in, and bright once your hold has everything required.
 - **Encounters & combat** — turn-based fights that can be a lone ship or a whole
@@ -227,6 +233,20 @@ If you would rather update manually, just run the new installer:
 To remove the game, use *Settings → Apps → Space Trader*. If you also want the
 saves gone, delete `%APPDATA%\space-trader\` by hand.
 
+## Installing & updating (macOS)
+
+Download `SpaceTrader-<version>-mac.dmg` from the
+[Releases](https://github.com/alexbeatnik/SpaceTrader/releases) page, open it and
+drag **Space Trader** into **Applications**. One app covers both Intel and Apple
+silicon.
+
+- The build has **no Apple developer certificate**, so macOS blocks the first
+  launch. Open *System Settings → Privacy & Security* and choose *Open Anyway*.
+- **Updates are by hand.** The **About** tab says when a new version is out and
+  opens the download page; replace the app in Applications with the new one.
+- **Your saves are kept** in `~/Library/Application Support/space-trader/saves/`,
+  outside the app, so replacing it never touches them.
+
 ## Installing (Android)
 
 Download `SpaceTrader-<version>-debug.apk` from the
@@ -287,6 +307,7 @@ src/
 android/       Capacitor's native Android project
 assets/        Source art for the generated launcher icons and splashes
 build/         App icon (icon.png / icon.ico) for packaging
+e2e/           Manul Browser scenarios that play the game in a real browser
 ```
 
 The **engine is fully decoupled** from the UI: it takes and mutates a plain
@@ -304,10 +325,12 @@ platform; no screen or store action knows which shell it is running in.
 npm install        # install dependencies
 npm run dev        # launch the desktop app with hot reload
 npm run typecheck  # type-check main + renderer
-npm test           # run engine unit tests
+npm test           # run the unit tests
+npm run test:e2e   # drive the game in a browser (needs Manul, see below)
 npm run build      # production desktop build into out/
 npm run build:web  # production web bundle into dist-web/
 npm run dist       # package a distributable (electron-builder)
+npm run dist:mac   # the macOS disk image (on a Mac only)
 ```
 
 Before opening a pull request, run `npm run typecheck`, `npm test`, `npm run
@@ -316,6 +339,11 @@ write-queue, and locale tests — the last covering both dictionaries key for ke
 and proving every news story the engine can run has prose on both sides. On
 Windows PowerShell, use `npm.cmd` instead if execution policy blocks `npm.ps1`,
 for example `npm.cmd test`.
+
+`e2e/` holds browser scenarios written for
+[Manul Browser](https://github.com/alexbeatnik/manul-browser). They need `manul`
+on the PATH and the game served first — `npm run dev:web -- --port 5173
+--strictPort` in another terminal, then `npm run test:e2e`.
 
 Requires Node.js 18+.
 

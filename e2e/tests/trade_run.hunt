@@ -1,0 +1,35 @@
+@title: trade run
+@context: Buy water, haul it one star over, turn a profit, and be told where the next cargo sells.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+@var: {galaxy} = 42
+@var: {home} = Hamlet
+@var: {target} = Dionne
+
+STEP 1: Load up at home
+    USE Menu.NewVoyage
+    USE Voyage.FillHoldWithWater
+    VERIFY that 'Bought 10 × Water for 500 cr.' is present
+
+STEP 2: Jump
+    USE Voyage.Jump
+    WAIT FOR 'Special Assignment' to be visible
+
+STEP 3: A supply contract due here does not offer to sell its own supplies
+    VERIFY that 'Supply contract' is present
+    VERIFY that 'Contract cargo must be hauled in' is present
+    VERIFY that 'Accept & buy supplies' is NOT present
+    CLICK the 'Decline' button
+
+STEP 4: Sell at a profit
+    CLICK the 'Market' button
+    CLICK the 'Sell' button INSIDE 'Commodity Market' row with 'Water'
+    VERIFY that 'How much Water to sell?' is present
+    CLICK the 'Sell' button NEAR 'Cancel'
+    VERIFY that 'Sold 10 × Water for 590 cr.' is present
+    VERIFY that '0/10' is present
+
+STEP 5: The market knows where the next cargo sells
+    VERIFY that 'Hamlet paid' is present INSIDE 'Commodity Market' row with 'Ore'
+
+DONE.

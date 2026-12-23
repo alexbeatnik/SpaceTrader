@@ -215,6 +215,19 @@ things are load-bearing and easy to break:
   only the changed blocks. Releases 0.1.0–0.1.8 shipped without it, so every
   update quietly re-downloaded all 80 MB.
 
+**macOS finds updates but cannot install them.** Squirrel.Mac replaces an app only
+when both copies carry the same developer signature, and there is no certificate.
+So on darwin `autoDownload` is off, a new version is reported as `manual`, and
+`update:install` opens the releases page; `platform.updates.automatic` picks the
+copy. The Mac build reads `latest-mac.yml`, which the release job must upload
+beside the dmg.
+
+**The Mac app must be ad-hoc signed.** electron-builder signs nothing without a
+certificate, and Apple silicon will not run Electron's broken original signature.
+`build/adhoc-sign.cjs` (`afterPack`) does it on the merged universal app. Keep
+`hardenedRuntime` off while there is no certificate: with it, an ad-hoc signed
+app may not load its own frameworks.
+
 `setupUpdater` no-ops when `!app.isPackaged` (electron-updater throws rather
 than skipping), so a dev run reports `unsupported` instead of failing.
 
@@ -323,7 +336,7 @@ phases:
   `pendingWarp`, and sets a `travel: TravelAnim` descriptor **instead of**
   surfacing the encounter/event/offer.
 - `<WarpTransition>` renders while `travel` is set (a timed overlay the player
-  cannot skip — a jump takes as long as it takes), then calls `finishTravel()`,
+  can speed up but not skip), then calls `finishTravel()`,
   which moves `pendingWarp` into the reactive `event`/`questOffer` fields and
   clears `travel`.
 
@@ -370,6 +383,9 @@ and returns false — changing nothing — when there was no pod.
 `blackHoleEvent(bh, escapedByPod)` turns it into a `GameEvent` the modal (or the
 game-over screen, via `gameOverCause`) can show.
 
+`ChartScreen` quotes the risk and the escape odds before the jump from the same
+two functions, so they cannot drift from the dice.
+
 **A fatal singularity empties the leg's encounter queue.** The hull is already
 at zero when `flyTo` returns, so anyone still queued would be fought by a wreck:
 the first reply destroyed it even on a miss, the pod was spent *there*, and
@@ -379,11 +395,17 @@ the first reply destroyed it even on a miss, the pod was spent *there*, and
 
 Long real-time activities are driven by a `requestAnimationFrame` loop in an
 overlay component, not by the engine. `<WarpTransition>` runs once per jump
-(~10–30 s, not skippable). `<MiningOverlay>` loops: every ~30 s it calls
+(~10–30 s). `<MiningOverlay>` loops: every ~30 s it calls
 `mineTick()`, which extracts one unit via the pure `mineOnce(state, rng)` and may
 surface a pirate `Encounter` (which clears `mining` and mounts `<CombatModal>`).
 Keep the extraction/economy logic in the engine (`mining.ts`); the overlay only
-owns the timer, progress bar, and stop button.
+owns the timer, progress bar, and buttons.
+
+Both carry `<PaceButton>`, which runs them `FAST_FORWARD` times faster
+(`util/pace.ts`). The choice is a player preference kept in `localStorage`, not
+in the save, and it only shortens the animation: every encounter on a leg is
+still met and each mined unit still costs the same game time. A change of pace
+rebuilds the loop, so progress must be read back from its ref.
 
 ### Crew: stations, manning and incidents
 
@@ -395,7 +417,17 @@ best qualified person at a penalty that eases the closer the ship is to its
 `minCrew` — which is why a solo Flea pilot loses nothing (the hull's minimum is
 1) while a solo Atlas pilot is crippled. `effectiveSkills` now reads straight
 off those station ratings, so combat and repairs reflect the watch bill; only
-`trader` is still a plain best-of-crew.
+`trader` is still a plain best-of-crew. A manned post is never rated below what
+double-duty cover would give it, so hiring somebody can never weaken a station.
+
+An unpaid crew leaves at once: `advanceDay` returns that as an incident with
+`role: null`, so the modal reports it. The day an electrical fire costs is
+charged by `advanceDay` with a normal day's upkeep, not by `crew.ts`.
+
+`crewTransfer(state, hull)` decides who fits when a ship is traded: passengers,
+then hired hands, then androids. Hands left over join the local hall, androids
+are bought by the yard, and `shipNetPrice` is the one price the shipyard quotes
+and `buyShip` charges.
 
 `crewLoad` (= `minCrew / crewCount`) drives `roleRisk`, and `rollCrewIncident`
 turns a neglected station into a mishap — the electrical fire that costs a day,
@@ -478,6 +510,27 @@ Related quest UX wired to the same engine helpers:
   from the local market (`buyGood`) and is enabled only where the good is
   actually sold (`buyPrice > 0 && qty > 0`) with free cargo space.
 
+**A board should hold something this ship can do.** `generateQuestBoard` rerolls
+(up to twelve times) until a posting fits the hold, berths and guns aboard.
+Relief jobs draw from the five nearest crises (`pickCrisis`), not the first one
+in the system list. `buyQuestSupplies` refuses with `error.contractEmbargo` when
+the contract is due at this very planet, and the offer modal hides the button.
+
+### Crises move
+
+`engine/drift.ts` runs once per `advanceDay`: a crisis ends with
+`CRISIS_END_CHANCE` and a quiet system falls into one with
+`CRISIS_START_CHANCE`, balanced so the troubled share of the chart stays where
+generation put it. It uses its own `Rng` off `seed ^ day`, so it shifts no other
+roll. It skips the current system (its market, board and news were settled on
+arrival) and the target of any active relief contract. Keep both exceptions.
+
+### Known buyers and galaxy codes
+
+`bestKnownBuyer(state, good)` (`travel.ts`) backs the market's hint and looks
+only at systems the player has visited. The menu's optional galaxy code is the
+seed itself, and About shows the current one; the e2e hunts rely on code 42.
+
 ### Planetary news
 
 `engine/news.ts` builds each planet's feed from a weighted template pool whose
@@ -538,6 +591,14 @@ is **free** — aiming is not a manoeuvre — and nobody leaves, so a ship left
 half-wrecked and picked up again later is still half-wrecked. `enc.downed`
 records the hulls already destroyed (`defeated` only counts them), which is what
 lets the fleet strip draw wrecks rather than empty dots.
+
+### Police and bounty targets
+
+Firing on a patrol is a crime, charged once per encounter: the first shot costs
+`POLICE_ASSAULT_KARMA` and sets `enc.provoked`, after which `submit` and `bribe`
+are refused by the engine and hidden by the modal. A bounty target who
+**surrenders** settles the contract just as a kill does; both go through
+`settleBounty`.
 
 ### Combat: hull size, tractor beams, criticals
 
@@ -605,7 +666,8 @@ not fly to:
   could fly on from;
 - `runEscort` and the quest generators (`destinations` in `quests.ts`) — a
   convoy delivers its escort to the far end itself, and no contract is posted
-  to a system the ship of the day could not return from.
+  to a system the ship of the day could not return from;
+- `abandonShip` — a pod's Flea is towed to the nearest port it can leave.
 
 Add a new way to arrive or to shorten a tank, and it needs the same check.
 
@@ -711,7 +773,8 @@ and no engine function may trust its caller to have rounded.
 ```bash
 npm run dev        # dev with hot reload (opens an Electron window)
 npm run typecheck  # tsc for both the node (main/preload/engine) and web projects
-npm test           # Vitest engine tests (headless, always runnable)
+npm test           # Vitest engine + store tests (headless, always runnable)
+npm run test:e2e   # Manul hunts in e2e/ against a running dev:web on port 5173
 npm run build      # production desktop build into out/
 
 npm run dev:web    # the renderer in a browser, on the Capacitor web shims
@@ -739,7 +802,8 @@ builds the same renderer into `dist-web/` for Capacitor, rooted at
 `vitest.config.mts` exists **only** to stop the runner adopting `vite.config.mts`
 — it did, silently narrowed the suite to a directory with no tests, and reported
 "no test files" rather than failing. If you add a root Vite config, check
-`npm test` still collects 5 files.
+`npm test` still collects 6 files. Its aliases serve the store suite
+(`gameStore.test.ts`) and must match `vite.config.mts`.
 
 **The two `.mts` extensions are deliberate.** `package.json` carries no
 `"type": "module"` and must not get one — Electron's main and preload are

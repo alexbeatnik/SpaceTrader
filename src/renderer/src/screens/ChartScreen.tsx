@@ -15,6 +15,8 @@ import {
   wormholeTax,
   warpRoute,
   tollOnAccount,
+  blackHoleChance,
+  blackHoleEscapeChance,
   questSupplyMissing
 } from '@game/index'
 import {
@@ -141,11 +143,7 @@ export function ChartScreen(): React.JSX.Element {
                     ? '#8b95c4'
                     : '#3a4270'
               return (
-                <g
-                  key={sys.id}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setSelectedId(sys.id)}
-                >
+                <g key={sys.id}>
                   {/*
                     Labels sit inside the clickable group, so a name reaching
                     over a neighbouring star was swallowing that star's taps —
@@ -202,6 +200,26 @@ export function ChartScreen(): React.JSX.Element {
                       {sys.nameId}
                     </text>
                   )}
+                  {/* What a tap actually lands on: a dot four pixels across is a
+                      poor target even for a mouse. No two stars are closer than
+                      `MIN_SYSTEM_DISTANCE`, so these never overlap. Named, and
+                      reachable from the keyboard where there is a reason to go. */}
+                  <circle
+                    className="chart-hit"
+                    cx={sys.x * SCALE}
+                    cy={sys.y * SCALE}
+                    r={Math.max(r, 10)}
+                    role="button"
+                    aria-label={sys.nameId}
+                    aria-pressed={isSel}
+                    tabIndex={reachable || isHere || isQuest ? 0 : -1}
+                    onClick={() => setSelectedId(sys.id)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return
+                      e.preventDefault()
+                      setSelectedId(sys.id)
+                    }}
+                  />
                 </g>
               )
             })}
@@ -298,6 +316,19 @@ export function ChartScreen(): React.JSX.Element {
                       <span className="k">{t('chart.fuelNeeded')}</span>
                       <span className={`v ${selDist <= game.ship.fuel ? 'pos' : 'neg'}`}>
                         {selDist} {t('common.pc')}
+                      </span>
+                    </div>
+                  )}
+                  {/* The one hazard with no fighting back, quoted before the jump
+                      by the functions the jump is rolled on. */}
+                  {canWarp && (
+                    <div className="kv">
+                      <span className="k">{t('chart.hazard')}</span>
+                      <span className="v">
+                        {t('chart.hazardOdds', {
+                          risk: (blackHoleChance(viaWormhole ? 0 : selDist) * 100).toFixed(1),
+                          escape: Math.round(blackHoleEscapeChance(game) * 100)
+                        })}
                       </span>
                     </div>
                   )}

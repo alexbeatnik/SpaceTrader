@@ -1,0 +1,24 @@
+@title: ukrainian
+@context: The language toggle turns the whole interface over, and the choice is remembered.
+@tags: regression
+@import: * from '../lib/env.hunt'
+
+STEP 1: Switch
+    NAVIGATE to '{site}/'
+    CLICK the 'UK' button
+    VERIFY that 'Почати подорож' is present
+    VERIFY that 'Start the journey' is NOT present
+    VERIFY that 'Код галактики' is present
+
+STEP 2: Play in it
+    CLICK the 'Почати подорож' button
+    CLICK the 'Ринок' button
+    VERIFY that 'Вода' is present
+    CLICK the 'Завдання' button
+    VERIFY that 'Дошка завдань' is present
+
+STEP 3: It stays switched
+    NAVIGATE to '{site}/'
+    VERIFY that 'Продовжити' is present
+
+DONE.

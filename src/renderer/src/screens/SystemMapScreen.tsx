@@ -120,11 +120,7 @@ export function SystemMapScreen(): React.JSX.Element {
               const isSel = body.id === selectedId
               const r = bodyRadius(body)
               return (
-                <g
-                  key={body.id}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setSelectedId(body.id)}
-                >
+                <g key={body.id}>
                   {isSel && (
                     <circle cx={p.x} cy={p.y} r={r + 6} fill="none" stroke="#fff" strokeWidth={1.5} />
                   )}
@@ -175,6 +171,22 @@ export function SystemMapScreen(): React.JSX.Element {
                   >
                     {bodyDisplayName(sys.nameId, body)}
                   </text>
+                  <circle
+                    className="chart-hit"
+                    cx={p.x}
+                    cy={p.y}
+                    r={r + 4}
+                    role="button"
+                    aria-label={bodyDisplayName(sys.nameId, body)}
+                    aria-pressed={isSel}
+                    tabIndex={0}
+                    onClick={() => setSelectedId(body.id)}
+                    onKeyDown={(e) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return
+                      e.preventDefault()
+                      setSelectedId(body.id)
+                    }}
+                  />
                 </g>
               )
             })}

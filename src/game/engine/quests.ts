@@ -96,12 +96,9 @@ export function generateQuestOffer(state: GameState, rng: Rng): Quest | null {
 
   // Relief: prefer a system currently suffering a matching crisis.
   if (roll < 0.2) {
-    const crisis = others.find(
-      (s) => s.status === 'plague' || s.status === 'cropFailure' || s.status === 'drought'
-    )
+    const crisis = pickCrisis(state, others, rng)
     if (crisis) {
-      const good: GoodId =
-        crisis.status === 'plague' ? 'medicine' : crisis.status === 'drought' ? 'water' : 'food'
+      const good = reliefGood(crisis)
       const amount = rng.int(3, 8)
       const reward = cargoReward(state, good, amount, systemDistance(here, crisis), rng)
       return {
@@ -230,10 +227,8 @@ function makeBoardQuest(state: GameState, rng: Rng, others: SolarSystem[]): Ques
   }
   if (roll < 0.6) {
     // Relief to a system in crisis (or any system if none is in crisis).
-    const crisis =
-      others.find((s) => s.status === 'plague' || s.status === 'drought' || s.status === 'cropFailure') ??
-      rng.pick(others)
-    const good: GoodId = crisis.status === 'plague' ? 'medicine' : crisis.status === 'drought' ? 'water' : 'food'
+    const crisis = pickCrisis(state, others, rng) ?? rng.pick(others)
+    const good = reliefGood(crisis)
     const reward = cargoReward(state, good, amount, systemDistance(here, crisis), rng)
     return { id: nextQuestId(state), type: 'relief', giverSystem: here.id, targetSystem: crisis.id, reward, status: 'offered', good, amount }
   }
@@ -260,6 +255,31 @@ function makeBoardQuest(state: GameState, rng: Rng, others: SolarSystem[]): Ques
   return { id: nextQuestId(state), type: 'delivery', giverSystem: here.id, targetSystem: target.id, reward: 400 + dist * 60 + rng.int(0, 800), status: 'offered' }
 }
 
+/** Nearest systems a relief contract picks its destination from. */
+const RELIEF_CHOICES = 5
+
+/** The crisis behind each relief good, and what it calls for. */
+function reliefGood(sys: SolarSystem): GoodId {
+  return sys.status === 'plague' ? 'medicine' : sys.status === 'drought' ? 'water' : 'food'
+}
+
+/**
+ * A system in need of relief: one of the nearest few in a crisis cargo can help
+ * with. It used to be the first on the chart by id, so every relief contract in
+ * the galaxy, wherever it was posted, was bound for the same star.
+ */
+function pickCrisis(state: GameState, others: SolarSystem[], rng: Rng): SolarSystem | null {
+  const here = currentSystem(state)
+  const near = others
+    .filter((s) => s.status === 'plague' || s.status === 'cropFailure' || s.status === 'drought')
+    .sort((a, b) => systemDistance(here, a) - systemDistance(here, b))
+    .slice(0, RELIEF_CHOICES)
+  return near.length > 0 ? rng.pick(near) : null
+}
+
+/** Tries at replacing a posting before a board is left with nothing for this ship. */
+const BOARD_REROLLS = 12
+
 /** Generate a fresh set of postings for the current planet's job board. */
 export function generateQuestBoard(state: GameState, rng: Rng): Quest[] {
   const board: Quest[] = []
@@ -270,6 +290,14 @@ export function generateQuestBoard(state: GameState, rng: Rng): Quest[] {
   for (let i = 0; i < n; i++) {
     const q = makeBoardQuest(state, rng, others)
     if (q) board.push(q)
+  }
+  // Half the postings are freight for hulls far bigger than a beginner's, so a
+  // Flea could read a whole board and find nothing on it it was able to take.
+  // One posting is always something the ship that just docked can actually do.
+  for (let i = 0; i < BOARD_REROLLS && board.length > 0; i++) {
+    if (board.some((q) => boardQuestProblem(state, q) === null)) break
+    const q = makeBoardQuest(state, rng, others)
+    if (q) board[board.length - 1] = q
   }
   return board
 }
@@ -338,6 +366,9 @@ export function buyQuestSupplies(state: GameState, quest: Quest): ActionResult {
   if (!atCapital(state)) return { ok: false, error: 'error.noMarketHere' }
   const need = questSupply(quest)
   if (!need) return { ok: false, error: 'error.cannotBuy' }
+  // The giver of a contract due *here* is the one short of the goods. Selling
+  // them to the player took money for cargo that could never settle the job.
+  if (quest.targetSystem === state.currentSystem) return { ok: false, error: 'error.contractEmbargo' }
   const missing = questSupplyMissing(state, quest)
   if (missing <= 0) return { ok: false, error: 'error.cannotBuy' }
 

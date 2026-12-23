@@ -227,8 +227,8 @@ function offeredActions(enc: Encounter): CombatAction[] {
   if (enc.opponent.distance < E.MAX_ENGAGEMENT_RANGE) actions.push('openRange')
   if (enc.actionsLeft < enc.actionsPerRound) actions.push('endTurn')
   if (!peaceful) actions.push('flee')
-  if (enc.kind === 'police') actions.push('submit')
-  if ((enc.kind === 'police' || enc.kind === 'bountyHunter') && enc.bribeCost > 0) actions.push('bribe')
+  if (enc.kind === 'police' && !enc.provoked) actions.push('submit')
+  if (((enc.kind === 'police' && !enc.provoked) || enc.kind === 'bountyHunter') && enc.bribeCost > 0) actions.push('bribe')
   if (enc.kind === 'pirate' || enc.kind === 'bountyHunter') actions.push('surrender')
   if (peaceful) actions.push('ignore')
   return actions
@@ -253,6 +253,7 @@ function chooseAction(b: Bot, enc: Encounter): CombatAction {
   }
   if (enc.kind === 'police') {
     const contraband = g.ship.cargo.firearms + g.ship.cargo.narcotics > 0
+    if (!has('submit')) return armed && rng.chance(b.aggression) ? 'attack' : 'flee'
     if (!contraband && rng.chance(0.85)) return 'submit'
     if (has('bribe') && g.credits >= enc.bribeCost && rng.chance(0.4)) return 'bribe'
     if (rng.chance(0.3)) return 'submit'
@@ -391,7 +392,7 @@ function arrive(b: Bot, res: E.WarpResult, where: string): void {
     }
   }
   if (res.incident) {
-    bump(r, `incident: ${res.incident.role}`)
+    bump(r, `incident: ${res.incident.role ?? 'unpaid crew'}`)
     checkText(r, res.incident.titleKey, undefined, where)
     checkText(r, res.incident.bodyKey, res.incident.params, where)
   }

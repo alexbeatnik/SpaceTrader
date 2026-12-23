@@ -349,12 +349,12 @@ export function CombatModal(): React.JSX.Element | null {
                     : `💨 ${t('encounter.action.flee')}`}
                 </button>
               )}
-              {enc.kind === 'police' && (
+              {enc.kind === 'police' && !enc.provoked && (
                 <button className="btn" onClick={() => combatAction('submit')}>
                   {t('encounter.action.submit')}
                 </button>
               )}
-              {(enc.kind === 'police' || enc.kind === 'bountyHunter') && enc.bribeCost > 0 && (
+              {((enc.kind === 'police' && !enc.provoked) || enc.kind === 'bountyHunter') && enc.bribeCost > 0 && (
                 <button className="btn" onClick={() => combatAction('bribe')}>
                   💰 {t('encounter.action.bribe')}
                 </button>

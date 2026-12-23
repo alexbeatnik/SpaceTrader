@@ -24,6 +24,7 @@ import {
   hunterChance,
   hunterEmployer,
   notoriety,
+  POLICE_ASSAULT_KARMA,
   reportPiracy,
   serveSentence,
   standing,
@@ -142,7 +143,9 @@ export interface Encounter {
   /** A demand on the table: hand over the cargo, or stand down for arrest. */
   demand?: 'cargo' | 'arrest'
   /**
-   * Traders only: the player has opened fire, so this is a fight now. Until it
+   * Traders and police: the player has opened fire, so this is a fight now. A
+   * patrol that has been shot at no longer has an inspection or a bribe to
+   * offer. For a trader, until it
    * is set the hauler is a ship the player merely met — there is nothing to run
    * from, and the way past is to wave it off. Once set it is never cleared: the
    * shot cannot be taken back, and the trader keeps shooting between manoeuvres.
@@ -801,6 +804,17 @@ export function fleeChance(state: GameState, enc: Encounter, pilot: number): num
   return Math.max(0.05, Math.min(0.95, raw))
 }
 
+/** Pay out the bounty contract this encounter was the target of, if it was. */
+function settleBounty(
+  state: GameState,
+  enc: Encounter,
+  msg: (key: string, params?: Record<string, string | number>) => void
+): void {
+  if (!enc.bountyQuestId) return
+  const q = completeBounty(state, enc.bountyQuestId)
+  if (q) msg('encounter.bounty.done', { bounty: enc.bountyName ?? '', reward: q.reward })
+}
+
 export interface CombatContext {
   addMessage: (key: string, params?: Record<string, string | number>) => void
 }
@@ -834,6 +848,10 @@ export function resolveRound(
   // raider straight out of existence — unreachable from the combat screen,
   // which never offers it, but a rule kept by a missing button is not a rule.
   if (action === 'ignore' && !isPeacefulTrader(enc)) return
+  // Nor does a patrol that has been fired on go back to checking the manifest.
+  // It used to: a captain could put a volley into it, submit to inspection, and
+  // be waved on with a *better* record than before the shooting started.
+  if ((action === 'submit' || action === 'bribe') && enc.kind === 'police' && enc.provoked) return
   enc.round++
   const skills = effectiveSkills(state)
   const opp = enc.opponent
@@ -1026,6 +1044,13 @@ export function resolveRound(
       reportPiracy(state)
       msg('encounter.trader.distress')
     }
+    // Firing on the law is a crime when the trigger is pulled, not only if the
+    // patrol goes down — otherwise shooting and then running cost nothing.
+    if (enc.kind === 'police' && !enc.provoked && playerWeapon > 0) {
+      enc.provoked = true
+      applyKarma(state, -POLICE_ASSAULT_KARMA)
+      msg('encounter.police.assault')
+    }
     if (playerWeapon <= 0) {
       msg('encounter.noWeapons')
     } else if (rng.chance(playerHitChance(state, enc))) {
@@ -1056,10 +1081,7 @@ export function resolveRound(
       }
       if (enc.kind === 'alien') state.record.reputation += 3
       // Bounty target destroyed -> complete the quest and pay out.
-      if (enc.bountyQuestId) {
-        const q = completeBounty(state, enc.bountyQuestId)
-        if (q) msg('encounter.bounty.done', { bounty: enc.bountyName ?? '', reward: q.reward })
-      }
+      settleBounty(state, enc, msg)
       // The wreck spills its cargo into your hold.
       dropLoot(state, opp, rng, msg)
       enc.defeated++
@@ -1079,6 +1101,9 @@ export function resolveRound(
     ) {
       enc.status = 'oppSurrendered'
       msg('encounter.oppSurrendered')
+      // Brought in alive is brought in: a wanted pirate who struck their colours
+      // used to be let go with the contract still open and nothing to show.
+      settleBounty(state, enc, msg)
       return
     }
   }

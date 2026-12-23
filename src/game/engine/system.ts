@@ -1,7 +1,6 @@
 import type { GameState, SystemBody } from './types'
 import { Rng } from './rng'
-import { SHIELDS } from '../data/equipment'
-import { advanceDay, pushLog } from './game'
+import { advanceDay, pushLog, rechargeShields } from './game'
 import {
   bodyTransitDays,
   currentBodyIndex,
@@ -75,7 +74,7 @@ export function travelToBody(state: GameState, bodyId: number, rng: Rng): System
 
   state.currentBody = bodyId
   // Docking tops the shields back up, wherever the ship has tied up.
-  state.ship.shieldPoints = state.ship.shields.map((s) => SHIELDS[s].power)
+  rechargeShields(state.ship)
   pushLog(state, 'log.arrivedBody', { days })
 
   return { ok: true, arrivedAt: bodyId, days, encounters, incident }

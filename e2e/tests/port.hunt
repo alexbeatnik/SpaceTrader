@@ -1,0 +1,35 @@
+@title: port
+@context: What a planet's port offers a new commander: a loan, a hiring hall with no berth to hire into, and a crossing to a moon that leaves the port behind.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+@var: {galaxy} = 42
+@var: {home} = Hamlet
+
+STEP 1: Borrow and repay
+    USE Menu.NewVoyage
+    CLICK the 'Bank' button
+    VERIFY that 'Daily premium' is present
+    VERIFY that 'Requires an escape pod' is present
+    CLICK the 'Take loan' button
+    VERIFY that 'Loan of 800 cr received.' is present
+    CLICK the 'Pay debt' button
+    VERIFY that 'Paid off 800 cr of debt.' is present
+
+STEP 2: A Flea has no berth to hire into
+    CLICK the 'Crew' button
+    VERIFY that 'Yuki' is present
+    VERIFY that 'No free berths' is present
+    VERIFY that 'Every station is manned' is present
+    VERIFY that the 'Hire' button is DISABLED
+
+STEP 3: Out at another world there is no port
+    # With its icon: plain 'System' finds the label of the same name in the top bar
+    CLICK the '🛰️ System' button
+    CLICK the 'Hamlet III' button
+    CLICK the 'Set course' button
+    CLICK the 'Speed up ×5' button
+    WAIT FOR 'Normal speed' to be hidden
+    VERIFY that the '🏦 Bank' button is DISABLED
+    VERIFY that the '🧑‍🚀 Crew' button is DISABLED
+
+DONE.

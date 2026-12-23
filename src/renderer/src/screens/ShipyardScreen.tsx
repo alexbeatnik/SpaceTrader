@@ -18,6 +18,8 @@ import {
   maxFuel,
   usedCargoBays,
   shipPurchaseProblem,
+  shipNetPrice,
+  crewTransfer,
   hullRange,
   shipValue,
   traderDiscount,
@@ -83,6 +85,7 @@ export function ShipyardScreen(): React.JSX.Element {
         ? t('error.notEnoughCredits')
         : undefined
   const holdEmpty = usedCargoBays(ship) === 0
+  const isCurrentHull = (id: ShipTypeId): boolean => id === ship.type
 
   return (
     <div>
@@ -345,8 +348,10 @@ export function ShipyardScreen(): React.JSX.Element {
           <tbody>
             {hulls.map((id: ShipTypeId) => {
               const st = SHIP_TYPES[id]
-              const net = discounted(st.price) - shipValue(ship)
-              const isCurrent = id === ship.type
+              const net = shipNetPrice(game, id)
+              // Who the new hull has no berth for: said before the purchase.
+              const moved = isCurrentHull(id) ? null : crewTransfer(game, id)
+              const isCurrent = isCurrentHull(id)
               const affordable = game.credits >= net
               // A hull whose tank cannot reach the nearest star from this yard.
               const stranded = isCurrent ? null : shipPurchaseProblem(game, id)
@@ -357,6 +362,16 @@ export function ShipyardScreen(): React.JSX.Element {
                       <ShipArt type={id} size={30} />
                       {shipName(id)}
                     </div>
+                    {moved && moved.crewLeft.length > 0 && (
+                      <div className="berth-note">
+                        ⚠ {t('shipyard.crewLeft', { count: moved.crewLeft.length })}
+                      </div>
+                    )}
+                    {moved && moved.robotsSold.length > 0 && (
+                      <div className="berth-note">
+                        ⚠ {t('shipyard.robotsTradedIn', { count: moved.robotsSold.length, amount: fmt(moved.robotCredit) })}
+                      </div>
+                    )}
                   </td>
                   <td className="muted" data-label={t('ship.class')}>
                     {shipClassName(st.shipClass)}

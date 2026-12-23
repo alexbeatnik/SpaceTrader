@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
 import { useI18n } from '../hooks/useI18n'
+import { paced } from '../util/pace'
+import { PaceButton } from './PaceButton'
 import { ShipArt } from './ShipArt'
 
 // The jump animation shown between systems so travel is not instantaneous. It
 // renders warp streaks and the player's ship, then hands off to the store to
-// surface any en-route encounter/event when it completes. Deliberately not
-// skippable: a jump takes as long as it takes.
+// surface any en-route encounter/event when it completes. It cannot
+// be skipped, only sped up: whoever is waiting along the leg is still met.
 export function WarpTransition(): React.JSX.Element | null {
   const travel = useGameStore((s) => s.travel)
   const finishTravel = useGameStore((s) => s.finishTravel)
@@ -14,6 +16,7 @@ export function WarpTransition(): React.JSX.Element | null {
   const encounter = useGameStore((s) => s.encounter)
   const gameOver = useGameStore((s) => s.gameOver)
   const game = useGameStore((s) => s.game)
+  const fast = useGameStore((s) => s.fastForward)
   const { t } = useI18n()
   const [progress, setProgress] = useState(0)
   // Distance covered, tracked in a ref as well as state: the state value is a
@@ -23,7 +26,9 @@ export function WarpTransition(): React.JSX.Element | null {
   // How many of the leg's interception points have already been played out.
   const metRef = useRef(0)
 
-  const durationMs = travel?.durationMs ?? 2000
+  // Changing pace mid-flight rebuilds the loop below, which carries on from the
+  // distance already covered.
+  const durationMs = paced(travel?.durationMs ?? 2000, fast)
   // Stable identity so the flight effect is not torn down every render.
   const points = useMemo(() => travel?.interceptPoints ?? [], [travel])
   // Hold station while the fight is on; the rest of the leg waits.
@@ -69,6 +74,11 @@ export function WarpTransition(): React.JSX.Element | null {
 
     const finish = (): void => {
       if (doneRef.current) return
+      // A throttled window can reach the far end by the fallback timer without
+      // having passed the intercept points. Everyone still out there is met one
+      // by one before docking: handing over with a queue showed only the first.
+      progressRef.current = 1
+      if (interceptTravel()) return
       doneRef.current = true
       finishTravel()
     }
@@ -154,6 +164,8 @@ export function WarpTransition(): React.JSX.Element | null {
               ? t('warp.wormhole')
               : t('warp.jumping')}
         </div>
+
+        <PaceButton />
       </div>
     </div>
   )

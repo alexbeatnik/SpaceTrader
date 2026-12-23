@@ -1,11 +1,11 @@
 import type { GameState, Quest } from './types'
 import { Rng } from './rng'
 import { SHIP_TYPES } from '../data/ships'
-import { SHIELDS } from '../data/equipment'
 import { refreshMarket } from './market'
 import { fuelCost, systemDistance } from './travel'
 import {
   pushLog,
+  rechargeShields,
   refuelFull,
   advanceDay,
   clearLocalSourcing,
@@ -27,12 +27,20 @@ export function encounterRolls(distance: number): number {
 }
 
 // --- Black holes -------------------------------------------------------------
-/** Base chance a leg strays too close to a singularity nobody had charted. */
-export const BLACK_HOLE_CHANCE = 0.02
+/**
+ * Base chance a leg strays too close to a singularity nobody had charted.
+ *
+ * The chance per jump used to be double this, and it was the biggest killer in
+ * the game: a new commander has no pod and loses one meeting in three, so more
+ * than a third of all careers that ended, ended here — to a roll there was
+ * nothing to do about, on about one jump in a hundred. It is a hazard, not a
+ * clock, and the chart quotes it (with the odds of pulling clear) beforehand.
+ */
+export const BLACK_HOLE_CHANCE = 0.01
 /** Extra chance per parsec flown — the longer the haul, the worse the odds. */
-export const BLACK_HOLE_CHANCE_PER_PARSEC = 0.0015
+export const BLACK_HOLE_CHANCE_PER_PARSEC = 0.00075
 /** Ceiling on the per-jump chance, however long the leg. */
-export const BLACK_HOLE_CHANCE_MAX = 0.06
+export const BLACK_HOLE_CHANCE_MAX = 0.03
 
 /**
  * A singularity met in transit. There is no fighting it and no bargaining with
@@ -161,7 +169,7 @@ export function settleArrival(state: GameState, rng: Rng): void {
   // what gets bought or mined at this planet from now on may not.
   clearLocalSourcing(state)
   // Shields recharge to full on docking.
-  state.ship.shieldPoints = state.ship.shields.map((s) => SHIELDS[s].power)
+  rechargeShields(state.ship)
   // Refresh the destination economy for the new day.
   refreshMarket(target, rng)
   // Auto-refuel at the spaceport if the player has opted in (buys what it can).

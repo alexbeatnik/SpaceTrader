@@ -10,6 +10,7 @@ import {
   questDemand,
   marketBuyPrice,
   isContractEmbargoed,
+  bestKnownBuyer,
   type GoodId
 } from '@game/index'
 import { goodName } from '@i18n/index'
@@ -76,12 +77,24 @@ export function MarketScreen(): React.JSX.Element {
               const embargoed = isContractEmbargoed(game, id)
               const sellP = sys.sellPrice[id]
               const need = demand[id]
+              // Only for what could actually be shipped out of here.
+              const buyer = held > 0 || buyP > 0 ? bestKnownBuyer(game, id) : null
               const profit = held > 0 && sellP > 0 ? (sellP - game.buyingPrice[id]) * held : 0
               return (
                 <tr key={id} className="row-hover">
                   <td className="stacked-title">
                     {goodName(id)}
                     {good.illegal && <span className="illegal-tag">{t('market.illegal')}</span>}
+                    {buyer && (
+                      <div className="market-hint" title={t('market.bestBuyerHint')}>
+                        ↗{' '}
+                        {t('market.bestBuyer', {
+                          system: game.systems[buyer.systemId].nameId,
+                          price: fmt(buyer.price),
+                          distance: buyer.distance
+                        })}
+                      </div>
+                    )}
                   </td>
                   <td className="num muted" data-label={t('market.available')}>
                     {sys.qty[id] > 0 ? sys.qty[id] : '—'}

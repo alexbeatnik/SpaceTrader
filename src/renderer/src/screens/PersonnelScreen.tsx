@@ -19,6 +19,7 @@ import {
   roleRisk,
   robotsForSale,
   robotsPowered,
+  robotResale,
   shipRobots,
   traderDiscount,
   ROBOT_FUEL_PER_DAY,
@@ -59,6 +60,8 @@ export function PersonnelScreen(): React.JSX.Element {
   const advised = recommendedCrew(game)
   const short = heads < required
   const powered = robotsPowered(game)
+  const wages = crewWages(game)
+  const paidDays = wages > 0 ? Math.floor(game.credits / wages) : 0
 
   const handName = (role: CrewRole): string => {
     const hand = posts[role].hand
@@ -84,7 +87,7 @@ export function PersonnelScreen(): React.JSX.Element {
     <div>
       <div className="screen-title">🧑‍🚀 {t('crew.title')}</div>
       <div className="screen-sub">
-        {t('crew.wages')}: {fmt(crewWages(game))} {t('common.cr')} · {t('crew.quarters')}:{' '}
+        {t('crew.wages')}: {fmt(wages)} {t('common.cr')} · {t('crew.quarters')}:{' '}
         {Math.max(0, freeBerths(game))} · {t('crew.repairRate', { hp: crewRepairPerDay(game) })}
       </div>
 
@@ -102,6 +105,12 @@ export function PersonnelScreen(): React.JSX.Element {
           <div className="kv">
             <span className="k">{t('crew.passengers')}</span>
             <span className="v">{passengersAboard(game)}</span>
+          </div>
+        )}
+        {/* An unpaid crew walks out all at once, so say so while there is time. */}
+        {wages > 0 && paidDays < 5 && (
+          <div className="screen-sub neg" style={{ marginTop: 6 }}>
+            ⚠ {t('crew.wagesShort', { days: paidDays })}
           </div>
         )}
         {short ? (
@@ -188,7 +197,7 @@ export function PersonnelScreen(): React.JSX.Element {
                         style={{ marginTop: 6 }}
                         onClick={() => sellRobot(index)}
                       >
-                        {t('common.sell')} {fmt(Math.round(r.price * 0.75))}
+                        {t('common.sell')} {fmt(robotResale(id))}
                       </button>
                     </span>
                   </div>

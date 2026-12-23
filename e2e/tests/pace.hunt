@@ -1,0 +1,30 @@
+@title: pace
+@context: A jump and a mining run can be sped up, and the choice is remembered.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+@var: {galaxy} = 1
+@var: {home} = Draylon
+
+STEP 1: Start mining
+    USE Menu.NewVoyage
+    CLICK the 'Planet' button
+    CLICK the 'Mine' button
+    VERIFY that 'Extracting Ore' is present
+
+STEP 2: Speed it up. A unit takes 30 s at the normal pace, twice the wait allowed here
+    CLICK the 'Speed up ×5' button
+    VERIFY that 'Normal speed' is present
+    WAIT FOR 'Extracted: 1 × Ore' to be visible
+    CLICK the 'Stop mining' button
+    VERIFY that '1/10' is present
+
+STEP 3: The choice outlives a restart of the game
+    NAVIGATE to '{site}/'
+    CLICK the 'Continue' button
+    CLICK the 'Planet' button
+    CLICK the 'Mine' button
+    VERIFY that 'Normal speed' is present
+    CLICK the 'Normal speed' button
+    VERIFY that 'Speed up ×5' is present
+
+DONE.

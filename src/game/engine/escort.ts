@@ -153,8 +153,9 @@ export function runEscort(state: GameState, questId: string, rng: Rng): EscortRe
   let destroyed = false
 
   for (let i = 1; i <= total; i++) {
-    advanceDay(state)
+    const walkout = advanceDay(state)
     const leg: EscortLeg = { index: i, messages: [], damage: 0, kills: 0 }
+    if (walkout) leg.messages.push({ key: walkout.bodyKey, params: walkout.params })
     const hullBefore = state.ship.hull
 
     const kind = rollContact(state, rng)

@@ -1,0 +1,13 @@
+@page: Menu
+@url: /
+@expect: 'Start the journey'
+@context: The title screen. A galaxy code makes the voyage, and everyone met on its first jump, the same every time.
+@export: NewVoyage
+
+STEP NewVoyage:
+    NAVIGATE to '{site}/'
+    FILL 'Commander name' field with 'Ada'
+    FILL 'Galaxy code' field with '{galaxy}'
+    CLICK the 'Start the journey' button
+    VERIFY that 'System map' is present
+    VERIFY that '{home}' is present
