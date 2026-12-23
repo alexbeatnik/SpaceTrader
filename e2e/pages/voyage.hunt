@@ -1,0 +1,19 @@
+@page: Voyage
+@expect: 'Star Chart'
+@context: The game itself: its tabs, its market, and the jump between stars.
+@export: FillHoldWithWater, Jump
+
+STEP FillHoldWithWater:
+    CLICK the 'Market' button
+    CLICK the 'Buy' button INSIDE 'Commodity Market' row with 'Water'
+    VERIFY that 'How much Water to buy?' is present
+    CLICK the 'Max' button
+    CLICK the 'Buy' button NEAR 'Cancel'
+    VERIFY that '10/10' is present
+
+STEP Jump:
+    CLICK the 'Star Chart' button
+    CLICK the '{target}' button
+    VERIFY that 'Black hole risk' is present
+    CLICK the 'Warp jump' button
+    VERIFY that 'Warp jump in progress' is present

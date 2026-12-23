@@ -149,7 +149,8 @@ function skillAt(state: GameState, hand: CrewHand, role: CrewRole): number {
 /**
  * Sort the crew onto stations: repeatedly give the most qualified free hand the
  * post they are strongest at. Anything left unmanned falls to whoever aboard is
- * best suited, at half effect for working two posts at once.
+ * best suited, at half effect for working two posts at once. A manned post is
+ * never rated below what that cover would give, so more hands never hurt.
  */
 export function assignRoles(state: GameState): Record<CrewRole, RoleAssignment> {
   const hands = crewHands(state)
@@ -184,7 +185,7 @@ export function assignRoles(state: GameState): Record<CrewRole, RoleAssignment> 
   // Flea is built for one pair of hands, a freighter emphatically is not.
   const staffing = Math.min(1, crewCount(state) / minCrew(state))
   const factor = DOUBLE_DUTY_PENALTY + (1 - DOUBLE_DUTY_PENALTY) * staffing
-  for (const role of unfilled) {
+  for (const role of CREW_ROLES) {
     let bestHand: CrewHand | null = null
     let best = 0
     for (const hand of hands) {
@@ -194,12 +195,15 @@ export function assignRoles(state: GameState): Record<CrewRole, RoleAssignment> 
         bestHand = hand
       }
     }
-    result[role] = {
-      role,
-      hand: bestHand,
-      strength: Math.round(best * factor),
-      covered: true
+    const strength = Math.round(best * factor)
+    // Whoever holds a post keeps it, but is backed up by anyone who would do it
+    // better on top of their own. Without this a novice hired as a third hand
+    // took over a post the ace had been covering, and hiring weakened the ship.
+    if (!unfilled.has(role)) {
+      result[role].strength = Math.max(result[role].strength, strength)
+      continue
     }
+    result[role] = { role, hand: bestHand, strength, covered: true }
   }
 
   return result
@@ -294,9 +298,10 @@ export function crewRepairPerDay(state: GameState): number {
 }
 
 // --- Incidents ---------------------------------------------------------------
-/** Something that went wrong because a station was not properly manned. */
+/** Something that went wrong aboard: a neglected station, or a crew unpaid. */
 export interface CrewIncident {
-  role: CrewRole
+  /** The station to blame, or null when it was the purse. */
+  role: CrewRole | null
   /** i18n key for the headline. */
   titleKey: string
   /** i18n key for the body. */
@@ -335,7 +340,7 @@ function runIncident(state: GameState, role: CrewRole, rng: Rng): CrewIncident {
       releaseLocalSourcing(state, good, burned)
       if (state.ship.cargo[good] === 0) state.buyingPrice[good] = 0
     }
-    state.day++
+    // The day it costs is charged by `advanceDay`, with a day's upkeep.
     return {
       role,
       titleKey: 'crew.incident.fire.title',

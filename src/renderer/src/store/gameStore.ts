@@ -55,6 +55,8 @@ import {
   ensureBodies,
   systemDistance,
   transitDaysTo,
+  questsReadyToTurnIn,
+  rechargeShields,
   Rng,
   type GameState,
   type Encounter,
@@ -75,6 +77,7 @@ import {
 } from '@game/index'
 import { renderMessage } from '@i18n/index'
 import { bodyDisplayName } from '../util/bodyText'
+import { loadFastForward, storeFastForward } from '../util/pace'
 import {
   AUTO_SLOT,
   SAVE_FORMAT,
@@ -163,6 +166,9 @@ interface GameStore {
   gameOverCause: GameEvent | null
   /** Active warp animation; while set, the destination results are deferred. */
   travel: TravelAnim | null
+  /** Whether timed overlays run at the faster pace; a preference, never saved. */
+  fastForward: boolean
+  toggleFastForward: () => void
 
   // lifecycle
   startNewGame: (opts: NewGameOptions) => void
@@ -371,6 +377,13 @@ export const useGameStore = create<GameStore>((set, get) => {
     gameOver: false,
     gameOverCause: null,
     travel: null,
+    fastForward: loadFastForward(),
+
+    toggleFastForward: () => {
+      const fastForward = !get().fastForward
+      storeFastForward(fastForward)
+      set({ fastForward })
+    },
 
     startNewGame: (opts) => {
       const game = newGame(opts)
@@ -658,8 +671,13 @@ export const useGameStore = create<GameStore>((set, get) => {
     finishTravel: () => {
       const result = pendingWarp
       pendingWarp = null
-      const ready = result?.questsReady ?? []
       const g = get().game
+      // The engine docks the ship before the leg's fights are shown, so what
+      // they cost has to be settled again now that it has really made port: the
+      // shields those fights drained, and which contracts the hold can still
+      // fill once pirates have been through it.
+      if (g && g.ship.hull > 0) rechargeShields(g.ship)
+      const ready = g ? questsReadyToTurnIn(g) : []
 
       // A singularity met en route is settled here, at the far end: the engine
       // has already left the ship at zero hull if it did not pull clear, and it
@@ -692,16 +710,19 @@ export const useGameStore = create<GameStore>((set, get) => {
         // arrival can wait for the next screen.
         set({
           travel: null,
+          game: clone(g),
           encounter: result?.encounters?.length ? clone(result.encounters[0]) : null,
           event: clone(blackHoleEvent(blackHole)),
           incident: result?.incident ? clone(result.incident) : null,
           questOffer: null
         })
+        void get().saveGame()
         return
       }
 
       set({
         travel: null,
+        game: g ? clone(g) : null,
         // Normally every encounter has already been met en route; anything left
         // (a throttled animation cut short) is surfaced rather than dropped.
         encounter: result?.encounters?.length ? clone(result.encounters[0]) : null,
@@ -717,6 +738,7 @@ export const useGameStore = create<GameStore>((set, get) => {
             }
           : get().toast
       })
+      void get().saveGame()
     },
 
     startMining: () =>
@@ -747,6 +769,8 @@ export const useGameStore = create<GameStore>((set, get) => {
             game: clone(g),
             mining: null,
             encounter: clone(res.encounter),
+            // A mishap on the same day as the raid still gets told, afterwards.
+            incident: res.incident ? clone(res.incident) : get().incident,
             toast: { id: ++toastCounter, type: 'error', text: renderMessage('mining.raid') }
           })
           void get().saveGame()
@@ -789,6 +813,11 @@ export const useGameStore = create<GameStore>((set, get) => {
             set({ game: clone(g), encounter: clone(enc), gameOver: true })
             return
           }
+          // The pod is out of the fight and off the leg. Whoever was still
+          // waiting further along it was waiting for the ship that is gone, and
+          // used to meet the unarmed, pod-less replacement instead — so buying
+          // a pod mostly bought a second death a few seconds later.
+          if (pendingWarp) pendingWarp = { ...pendingWarp, encounters: [] }
         }
         set({ game: clone(g), encounter: clone(enc) })
         void get().saveGame()

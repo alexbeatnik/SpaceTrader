@@ -1,0 +1,8 @@
+{
+  "browser": "chromium",
+  "headless": true,
+  "timeout": 15000,
+  "nav_timeout": 30000,
+  "screenshot": "on-fail",
+  "locale": "en-US"
+}

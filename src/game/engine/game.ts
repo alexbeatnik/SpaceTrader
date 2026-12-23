@@ -46,6 +46,7 @@ import {
   ROBOT_FUEL_PER_DAY,
   type CrewIncident
 } from './crew'
+import { driftStatuses } from './drift'
 import {
   emptyGoods,
   isContractEmbargoed,
@@ -211,6 +212,46 @@ export function hullRange(type: ShipTypeId): number {
   return hull.fuelTanks + (hull.shipClass === 'explorer' ? EXPLORER_RANGE_BONUS : 0)
 }
 
+/** Who comes across when the ship is traded for another hull, and who cannot. */
+export interface CrewTransfer {
+  crew: string[]
+  robots: string[]
+  /** Hired hands with no berth on the new hull; they stay at the hall here. */
+  crewLeft: string[]
+  /** Androids with no berth, taken by the yard at the usual resale price. */
+  robotsSold: string[]
+  /** What the yard pays for them. */
+  robotCredit: number
+}
+
+/**
+ * Berth the crew on a new hull. Passengers keep their cabins, hired hands come
+ * next and androids last. Exported because the shipyard quotes the outcome.
+ */
+export function crewTransfer(state: GameState, target: ShipTypeId): CrewTransfer {
+  const berths = Math.max(0, SHIP_TYPES[target].crewQuarters - 1 - passengersAboard(state))
+  const robots = state.ship.robots ?? []
+  const crew = state.ship.crew.slice(0, berths)
+  const seated = berths - crew.length
+  const robotsSold = robots.slice(seated)
+  return {
+    crew,
+    robots: robots.slice(0, seated),
+    crewLeft: state.ship.crew.slice(berths),
+    robotsSold,
+    robotCredit: robotsSold.reduce((sum, id) => sum + robotResale(id), 0)
+  }
+}
+
+/** What a new hull costs here after the trade-in; negative pays the player. */
+export function shipNetPrice(state: GameState, target: ShipTypeId): number {
+  return (
+    traderPrice(state, SHIP_TYPES[target].price) -
+    shipValue(state.ship) -
+    crewTransfer(state, target).robotCredit
+  )
+}
+
 /**
  * Why the yard here should not sell this hull, or null if it may. Exported so
  * the shipyard can grey the row out with the reason, rather than take the
@@ -275,6 +316,11 @@ export function hullUpgradePrice(ship: Ship): number {
 
 export function totalShieldPower(ship: Ship): number {
   return ship.shields.reduce((sum, s) => sum + SHIELDS[s].power, 0)
+}
+
+/** Bring every shield generator aboard back to full, as docking does. */
+export function rechargeShields(ship: Ship): void {
+  ship.shieldPoints = ship.shields.map((s) => SHIELDS[s].power)
 }
 
 export function currentShieldCharge(ship: Ship): number {
@@ -702,20 +748,13 @@ export function buyShip(state: GameState, target: ShipTypeId): ActionResult {
   const problem = shipPurchaseProblem(state, target)
   if (problem) return fail(problem)
 
-  const price = traderPrice(state, SHIP_TYPES[target].price)
-  const tradeIn = shipValue(state.ship)
-  const net = price - tradeIn
+  const net = shipNetPrice(state, target)
   if (state.credits < net) return fail('error.notEnoughCredits')
 
   const keepPod = state.ship.escapePod
   // The crew comes across with you, as far as the new hull has berths for
   // them — being dumped back to a solo watch on a bigger ship would be absurd.
-  // Passengers keep their cabins, so the crew gets what is left after them.
-  const berths = SHIP_TYPES[target].crewQuarters - 1 - passengersAboard(state)
-  const crew = state.ship.crew.slice(0, berths)
-  const robots = (state.ship.robots ?? []).slice(0, Math.max(0, berths - crew.length))
-  const leftBehind =
-    state.ship.crew.length - crew.length + (state.ship.robots?.length ?? 0) - robots.length
+  const { crew, robots, crewLeft, robotsSold, robotCredit } = crewTransfer(state, target)
 
   state.credits -= net
   state.ship = {
@@ -732,7 +771,13 @@ export function buyShip(state: GameState, target: ShipTypeId): ActionResult {
     robots,
     escapePod: keepPod
   }
-  if (leftBehind > 0) pushLog(state, 'log.crewLeftBehind', { count: leftBehind })
+  if (crewLeft.length > 0) {
+    joinHall(currentSystem(state), crewLeft)
+    pushLog(state, 'log.crewLeftBehind', { count: crewLeft.length })
+  }
+  if (robotsSold.length > 0) {
+    pushLog(state, 'log.robotsTradedIn', { count: robotsSold.length, amount: robotCredit })
+  }
   return okInfo('info.shipBought', { ship: target })
 }
 
@@ -779,6 +824,14 @@ export function sellGadget(state: GameState, index: number): ActionResult {
 }
 
 // --- Crew / mercenaries ------------------------------------------------------
+/**
+ * Put hands ashore into a planet's hiring hall. A hall posted before they were
+ * hired elsewhere may still list them, so nobody is added twice.
+ */
+function joinHall(sys: SolarSystem, ids: string[]): void {
+  sys.mercenaryIds = [...new Set([...(sys.mercenaryIds ?? []), ...ids])]
+}
+
 export function hireMercenary(state: GameState, id: string): ActionResult {
   if (!atCapital(state)) return fail('error.noHiringHallHere')
   const sys = currentSystem(state)
@@ -798,8 +851,7 @@ export function fireMercenary(state: GameState, id: string): ActionResult {
   if (idx < 0) return fail('error.notInCrew')
   state.ship.crew.splice(idx, 1)
   // A dismissed hand goes back into the local hiring hall.
-  const sys = currentSystem(state)
-  sys.mercenaryIds = [...(sys.mercenaryIds ?? []), id]
+  joinHall(currentSystem(state), [id])
   return okInfo('info.mercFired', { name: id })
 }
 
@@ -830,14 +882,19 @@ export function buyRobot(state: GameState, id: string): ActionResult {
   return okInfo('info.robotBought', { robot: id, cost: price })
 }
 
-/** Sell a robot back at the usual 75% of list. */
+/** What a yard pays for an android: the usual 75% of list. */
+export function robotResale(id: string): number {
+  return Math.round((ROBOTS[id]?.price ?? 0) * 0.75)
+}
+
+/** Sell a robot back. */
 export function sellRobot(state: GameState, index: number): ActionResult {
   if (!hasShipyard(state)) return fail('error.noShipyardHere')
   const robots = state.ship.robots ?? []
   const id = robots[index]
   if (!id || !ROBOTS[id]) return fail('error.nothingToRemove')
   state.ship.robots = robots.filter((_, i) => i !== index)
-  state.credits += Math.round(ROBOTS[id].price * 0.75)
+  state.credits += robotResale(id)
   return okInfo('info.robotSold', { robot: id })
 }
 
@@ -888,14 +945,23 @@ function shipInsuranceValue(state: GameState): number {
   return SHIP_TYPES[state.ship.type].price
 }
 
+/** Today's insurance premium: half a percent of the hull, less the no-claim discount. */
+export function insurancePremium(state: GameState): number {
+  return Math.ceil(shipInsuranceValue(state) * 0.005 * (1 - Math.min(0.9, state.noClaim * 0.01)))
+}
+
 /**
  * Advance the calendar one day and apply daily upkeep: debt, wages, insurance,
  * robot power draw, and the crew's running repairs. Pass an `rng` for days
  * spent underway, where an undermanned station can turn into an incident;
  * leave it out for time that simply passes (a prison sentence).
+ *
+ * An unpaid crew walking out is reported as that day's incident either way.
  */
 export function advanceDay(state: GameState, rng?: Rng): CrewIncident | null {
   state.day++
+  // Elsewhere, crises end and others begin.
+  driftStatuses(state)
 
   // Daily loan interest (10%).
   if (state.debt > 0) {
@@ -910,11 +976,18 @@ export function advanceDay(state: GameState, rng?: Rng): CrewIncident | null {
   }
 
   // Crew wages. If the player cannot pay, the crew leaves.
+  let walkout: CrewIncident | null = null
   const wages = crewWages(state)
   if (wages > 0) {
     if (state.credits >= wages) {
       state.credits -= wages
     } else {
+      walkout = {
+        role: null,
+        titleKey: 'crew.incident.walkout.title',
+        bodyKey: 'crew.incident.walkout.body',
+        params: { count: state.ship.crew.length, wages }
+      }
       state.ship.crew = []
       pushLog(state, 'log.crewLeft')
     }
@@ -922,7 +995,7 @@ export function advanceDay(state: GameState, rng?: Rng): CrewIncident | null {
 
   // Insurance premium & no-claim accrual.
   if (state.insurance) {
-    const premium = Math.ceil(shipInsuranceValue(state) * 0.005 * (1 - Math.min(0.9, state.noClaim * 0.01)))
+    const premium = insurancePremium(state)
     state.credits = Math.max(0, state.credits - premium)
     state.noClaim++
   }
@@ -944,9 +1017,12 @@ export function advanceDay(state: GameState, rng?: Rng): CrewIncident | null {
   if (patched > 0) state.ship.hull += patched
 
   // A station nobody is really minding is where the day goes wrong.
-  if (!rng) return null
+  if (walkout || !rng) return walkout
   const incident = rollCrewIncident(state, rng)
   if (incident) pushLog(state, incident.bodyKey, incident.params)
+  // Fighting a fire costs a day, and a day costs what any day does: it used to
+  // move the calendar alone, with no interest, wages or premium charged for it.
+  if (incident?.role === 'electrician') advanceDay(state)
   return incident
 }
 
@@ -993,6 +1069,21 @@ export function abandonShip(state: GameState): boolean {
     crew: [],
     robots: [],
     escapePod: false
+  }
+  // A Flea has short legs, and the lost ship may have been somewhere only it
+  // could fly out of. The rescue tender then drops the commander at the nearest
+  // port a Flea can leave, or the voyage would be stuck there for good.
+  if (!canLeaveSystem(state, maxFuel(state.ship))) {
+    const here = currentSystem(state)
+    const port = state.systems
+      .filter((s) => s.id !== here.id && canLeaveSystem(state, maxFuel(state.ship), s.id))
+      .sort((a, b) => distance(here, a) - distance(here, b))[0]
+    if (port) {
+      state.currentSystem = port.id
+      state.currentBody = 0
+      port.visited = true
+      pushLog(state, 'log.podTowed', { system: port.nameId })
+    }
   }
   // The policy covered the hull that was lost, and ends with the claim: the
   // replacement has no pod, and the bank insures nothing without one.

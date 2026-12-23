@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   newGame,
+  currentSystem,
+  shipNetPrice,
+  crewTransfer,
+  insurancePremium,
   buyGood,
   sellGood,
   usedCargoBays,
@@ -98,6 +102,7 @@ import {
   wantedByLaw,
   BANK_BOUNTY_DEBT,
   PIRACY_KARMA,
+  POLICE_ASSAULT_KARMA,
   WANTED_THRESHOLD,
   QUEST_KARMA
 } from './reputation'
@@ -113,7 +118,7 @@ import { standardPrice, refreshMarket } from './market'
 import { TRADE_GOODS, GOOD_IDS } from '../data/goods'
 import { SHIP_TYPES, SHIP_TYPE_IDS } from '../data/ships'
 import { MERCENARIES, MERCENARY_IDS } from '../data/mercenaries'
-import { systemDistance } from './travel'
+import { bestKnownBuyer, systemDistance } from './travel'
 import { mineOnce } from './mining'
 import {
   acceptQuest,
@@ -171,7 +176,7 @@ import {
 } from './crew'
 import { CREW_ROLES, PROFESSIONS } from './types'
 import { Rng } from './rng'
-import type { Quest, GoodId, TechLevel } from './types'
+import type { ShipTypeId, Quest, GoodId, TechLevel } from './types'
 
 // --- Test helpers ------------------------------------------------------------
 function emptyCargo(): Record<GoodId, number> {
@@ -1308,10 +1313,13 @@ describe('contract cargo must be hauled in', () => {
     }
     acceptQuest(g, q)
 
-    // Buying the goods on the spot — via the market or the supply shortcut —
-    // must not turn the contract into free money.
-    expect(buyQuestSupplies(g, q).ok).toBe(true)
-    expect(g.ship.cargo.ore).toBe(4)
+    // Neither the market nor the supply shortcut sells the goods here: they
+    // could never settle the contract, so taking money for them was a trap.
+    const purse = g.credits
+    expect(buyQuestSupplies(g, q).error).toBe('error.contractEmbargo')
+    expect(buyGood(g, 'ore', 4).error).toBe('error.contractEmbargo')
+    expect(g.credits).toBe(purse)
+    expect(g.ship.cargo.ore).toBe(0)
     expect(canTurnIn(g, q)).toBe(false)
   })
 
@@ -2822,13 +2830,19 @@ describe('black holes', () => {
   it('a ship lost to one meets nobody else on that leg', () => {
     // A hold full of robots draws pirates on most legs, so a fatal leg that
     // still carried its encounters would show up well inside this many deaths.
+    // One galaxy flown on many different days: a leg's dice come from the seed
+    // and the date together, and a new galaxy per leg is most of the running time.
+    const g = newGame({ commanderName: 'Test', seed: 1 })
+    g.skills.pilot = 1
+    const target = g.systems.find((s) => s.id !== g.currentSystem)!.id
+    const home = g.currentSystem
     let killed = 0
-    for (let seed = 1; seed < 6000 && killed < 12; seed++) {
-      const g = newGame({ commanderName: 'Test', seed })
+    for (let day = 1; day < 12000 && killed < 12; day++) {
+      g.day = day
+      g.currentSystem = home
+      g.ship.hull = 60
       g.ship.fuel = 999
-      g.skills.pilot = 1
       g.ship.cargo.robots = 10
-      const target = g.systems.find((s) => s.id !== g.currentSystem)!.id
       const res = warp(g, target)
       if (!res.blackHole || res.blackHole.survived) continue
       killed++
@@ -3387,5 +3401,269 @@ describe('passengers take a berth', () => {
     expect(g.ship.crew).toEqual([])
     expect(freeBerths(g)).toBe(0)
     expect(passengersAboard(g)).toBe(1)
+  })
+})
+
+describe('a galaxy that moves on', () => {
+  it('ends crises and starts new ones, without emptying or flooding the chart', () => {
+    const g = newGame({ commanderName: 'T', seed: 77 })
+    const before = g.systems.map((s) => s.status)
+    for (let i = 0; i < 200; i++) advanceDay(g)
+    const after = g.systems.map((s) => s.status)
+    expect(after).not.toEqual(before)
+    const troubled = after.filter((s) => s !== 'uneventful').length / after.length
+    expect(troubled).toBeGreaterThan(0.2)
+    expect(troubled).toBeLessThan(0.65)
+  })
+
+  it('is replayed identically from the same seed', () => {
+    const run = (): string[] => {
+      const g = newGame({ commanderName: 'T', seed: 78 })
+      for (let i = 0; i < 50; i++) advanceDay(g)
+      return g.systems.map((s) => s.status)
+    }
+    expect(run()).toEqual(run())
+  })
+
+  it('leaves alone the port the ship is in and the crisis a relief run is bound for', () => {
+    const g = newGame({ commanderName: 'T', seed: 79 })
+    const target = g.systems.find((s) => s.id !== g.currentSystem)!
+    target.status = 'plague'
+    g.systems[g.currentSystem].status = 'drought'
+    acceptQuest(g, {
+      id: 'r1', type: 'relief', giverSystem: g.currentSystem, targetSystem: target.id,
+      reward: 1, status: 'offered', good: 'medicine', amount: 1
+    })
+    for (let i = 0; i < 300; i++) advanceDay(g)
+    expect(target.status).toBe('plague')
+    expect(g.systems[g.currentSystem].status).toBe('drought')
+  })
+})
+
+describe('firing on the police', () => {
+  it('is a crime on the first shot, once, and ends the inspection', () => {
+    const g = newGame({ commanderName: 'T', seed: 80 })
+    const enc = testEncounter('police', { hull: 5000, maxHull: 5000 })
+    enc.bribeCost = 100
+    resolveRound(g, enc, 'attack', new Rng(1))
+    expect(g.record.policeRecord).toBe(-POLICE_ASSAULT_KARMA)
+    resolveRound(g, enc, 'attack', new Rng(2))
+    expect(g.record.policeRecord).toBe(-POLICE_ASSAULT_KARMA)
+
+    // Submitting used to wave the shooter on with a better record than before.
+    const { round } = enc
+    resolveRound(g, enc, 'submit', new Rng(3))
+    resolveRound(g, enc, 'bribe', new Rng(4))
+    expect(enc.status).toBe('ongoing')
+    expect(enc.round).toBe(round)
+    expect(g.credits).toBe(1000)
+  })
+
+  it('needs a gun: an unarmed ship commits nothing', () => {
+    const g = newGame({ commanderName: 'T', seed: 80 })
+    g.ship.weapons = []
+    const enc = testEncounter('police')
+    resolveRound(g, enc, 'attack', new Rng(1))
+    expect(g.record.policeRecord).toBe(0)
+    resolveRound(g, enc, 'submit', new Rng(2))
+    expect(enc.status).toBe('inspected')
+  })
+})
+
+describe('a bounty target that gives up', () => {
+  it('settles the contract just as a wreck does', () => {
+    const g = newGame({ commanderName: 'T', seed: 81 })
+    acceptQuest(g, {
+      id: 'b1', type: 'bounty', giverSystem: g.currentSystem, targetSystem: g.currentSystem,
+      reward: 3000, status: 'offered', bountyName: 'Vex'
+    })
+    let surrendered = false
+    for (let seed = 1; seed < 500 && !surrendered; seed++) {
+      const enc = testEncounter('pirate', { hull: 25, maxHull: 1000 })
+      enc.bountyQuestId = 'b1'
+      enc.bountyName = 'Vex'
+      g.ship.weapons = ['pulse']
+      // Too tough to kill in one volley, too hurt to be sure of fighting on.
+      enc.opponent.shieldPoints = 20
+      resolveRound(g, enc, 'attack', new Rng(seed))
+      if (enc.status !== 'oppSurrendered') continue
+      surrendered = true
+      expect(g.credits).toBe(1000 + 3000)
+      expect(g.quests.find((q) => q.id === 'b1')?.status).toBe('completed')
+      expect(enc.messages.map((m) => m.key)).toContain('encounter.bounty.done')
+    }
+    expect(surrendered).toBe(true)
+  })
+})
+
+describe('the job board', () => {
+  it('always posts something a starting ship can take on', () => {
+    const g = newGame({ commanderName: 'T', seed: 82 })
+    for (let seed = 1; seed <= 300; seed++) {
+      const board = generateQuestBoard(g, new Rng(seed))
+      expect(board.some((q) => boardQuestProblem(g, q) === null)).toBe(true)
+    }
+  })
+
+  it('sends relief to several nearby crises, not to one star for the whole galaxy', () => {
+    const g = newGame({ commanderName: 'T', seed: 83 })
+    const targets = new Set<number>()
+    for (let seed = 1; seed <= 200; seed++) {
+      for (const q of generateQuestBoard(g, new Rng(seed))) {
+        if (q.type === 'relief') targets.add(q.targetSystem)
+      }
+    }
+    expect(targets.size).toBeGreaterThan(1)
+  })
+})
+
+describe('the best buyer the captain knows of', () => {
+  it('is the dearest visited market in range, and only if it beats this one', () => {
+    const g = newGame({ commanderName: 'T', seed: 84 })
+    const here = g.systems[g.currentSystem]
+    const others = g.systems.filter((s) => s.id !== here.id)
+    const near = others
+      .filter((s) => systemDistance(here, s) <= maxFuel(g.ship))
+      .sort((a, b) => a.id - b.id)[0]
+    const far = others.find((s) => systemDistance(here, s) > maxFuel(g.ship))!
+    here.buyPrice.water = 40
+    here.sellPrice.water = 36
+    near.sellPrice.water = 90
+    far.sellPrice.water = 500
+
+    // Prices nobody has seen are not the player's to know.
+    expect(bestKnownBuyer(g, 'water')).toBeNull()
+    near.visited = true
+    far.visited = true
+    expect(bestKnownBuyer(g, 'water')).toEqual({
+      systemId: near.id, price: 90, distance: systemDistance(here, near)
+    })
+    near.sellPrice.water = 30
+    expect(bestKnownBuyer(g, 'water')).toBeNull()
+  })
+})
+
+describe('crew, androids and the purse', () => {
+  const POSTS = ['pilot', 'fighter', 'engineer', 'electrician'] as const
+  /** A ship big enough for a crew, with money to pay it. */
+  function crewed(crew: string[] = [], type: ShipTypeId = 'atlas') {
+    const g = newGame({ commanderName: 'T', seed: 7 })
+    g.ship.type = type
+    g.ship.hull = 100
+    g.ship.crew = crew
+    g.credits = 1_000_000
+    currentSystem(g).techLevel = 7
+    return g
+  }
+
+  it('another pair of hands never makes a post worse', () => {
+    const ids = Object.keys(MERCENARIES)
+    for (const type of ['firefly', 'hornet', 'atlas'] as ShipTypeId[]) {
+      const g = crewed([], type)
+      for (const a of ids) {
+        g.ship.crew = [a]
+        const before = effectiveSkills(g)
+        for (const b of ids) {
+          if (a === b) continue
+          g.ship.crew = [a, b]
+          const after = effectiveSkills(g)
+          for (const p of POSTS) {
+            if (after[p] < before[p]) throw new Error(`${type}: ${b} joining ${a} cost ${p}`)
+          }
+        }
+      }
+    }
+  })
+
+  it('a dismissed hand is listed once in a hall that already had them', () => {
+    const g = crewed(['alyssa'])
+    currentSystem(g).mercenaryIds = ['alyssa', 'bran']
+    expect(fireMercenary(g, 'alyssa').ok).toBe(true)
+    expect(currentSystem(g).mercenaryIds).toEqual(['alyssa', 'bran'])
+  })
+
+  it('a smaller hull trades in the androids and leaves the hands at the hall', () => {
+    const g = crewed(['alyssa', 'bran'])
+    g.ship.robots = ['helm']
+    currentSystem(g).mercenaryIds = []
+    const net = shipNetPrice(g, 'gnat')
+    const moved = crewTransfer(g, 'gnat')
+    expect(moved).toMatchObject({ crew: ['alyssa'], crewLeft: ['bran'], robotsSold: ['helm'] })
+    expect(moved.robotCredit).toBe(58500)
+    const purse = g.credits
+    // The seed's capital may be out of a Gnat's range; that is another rule.
+    currentSystem(g).unstableWormhole = true
+    expect(buyShip(g, 'gnat').ok).toBe(true)
+    expect(g.credits).toBe(purse - net)
+    expect(g.ship.crew).toEqual(['alyssa'])
+    expect(g.ship.robots).toEqual([])
+    expect(currentSystem(g).mercenaryIds).toEqual(['bran'])
+  })
+
+  it('a hull with room keeps everyone', () => {
+    const g = crewed(['alyssa'], 'firefly')
+    g.ship.robots = ['helm']
+    expect(crewTransfer(g, 'atlas')).toEqual({
+      crew: ['alyssa'], robots: ['helm'], crewLeft: [], robotsSold: [], robotCredit: 0
+    })
+  })
+
+  it('an unpaid crew walks out, and the player is told', () => {
+    const g = crewed(['alyssa', 'bran'])
+    g.credits = 109
+    const told = advanceDay(g)
+    expect(g.ship.crew).toEqual([])
+    expect(told).toMatchObject({ role: null, params: { count: 2, wages: 110 } })
+    const paid = crewed(['alyssa', 'bran'])
+    paid.credits = 110
+    expect(advanceDay(paid)).toBeNull()
+    expect(paid.ship.crew).toHaveLength(2)
+    expect(paid.credits).toBe(0)
+  })
+
+  it('the premium quoted is the premium charged', () => {
+    const g = crewed()
+    g.insurance = true
+    g.noClaim = 20
+    const { credits } = g
+    const premium = insurancePremium(g)
+    advanceDay(g)
+    expect(credits - g.credits).toBe(premium)
+  })
+
+  it('the day a fire costs is charged like any other', () => {
+    let seen = 0
+    for (let seed = 1; seed < 400 && seen === 0; seed++) {
+      const g = crewed(['pax'])
+      g.skills = { pilot: 1, fighter: 1, trader: 1, engineer: 1, electrician: 1 }
+      const { day, credits } = g
+      const incident = advanceDay(g, new Rng(seed))
+      if (incident?.role !== 'electrician') continue
+      seen++
+      expect(g.day).toBe(day + 2)
+      expect(credits - g.credits).toBe(2 * MERCENARIES.pax.wage)
+    }
+    expect(seen).toBe(1)
+  })
+
+  it('a pod is towed out of a system its Flea could never leave', () => {
+    const g = crewed()
+    const lost = currentSystem(g)
+    lost.wormholeTo = null
+    lost.unstableWormhole = false
+    lost.x = 5000
+    g.ship.escapePod = true
+    g.currentBody = 1
+    expect(abandonShip(g)).toBe(true)
+    expect(g.currentSystem).not.toBe(lost.id)
+    expect(g.currentBody).toBe(0)
+    expect(canLeaveSystem(g, hullRange('flea'))).toBe(true)
+
+    const near = crewed()
+    near.ship.escapePod = true
+    const at = near.currentSystem
+    currentSystem(near).unstableWormhole = true
+    abandonShip(near)
+    expect(near.currentSystem).toBe(at)
   })
 })

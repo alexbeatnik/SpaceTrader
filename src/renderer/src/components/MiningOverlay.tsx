@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
 import { useI18n } from '../hooks/useI18n'
 import { goodName } from '@i18n/index'
+import { paced } from '../util/pace'
+import { PaceButton } from './PaceButton'
 
 const KIND_EMOJI: Record<string, string> = {
   asteroidField: '☄️',
@@ -9,32 +11,41 @@ const KIND_EMOJI: Record<string, string> = {
   iceField: '🧊'
 }
 
-// A timed, skippable mining operation: one unit is extracted per cycle
-// (~30s), with a chance raiders interrupt it (handled by the store's mineTick).
+// A timed mining operation the player can stop or speed up: one unit is
+// extracted per cycle (~30s at normal pace), with a chance raiders interrupt it (handled by the store's mineTick).
 export function MiningOverlay(): React.JSX.Element | null {
   const mining = useGameStore((s) => s.mining)
   const mineTick = useGameStore((s) => s.mineTick)
   const stopMining = useGameStore((s) => s.stopMining)
+  const fast = useGameStore((s) => s.fastForward)
   const { t } = useI18n()
   const [progress, setProgress] = useState(0)
   const [count, setCount] = useState(0)
   const countRef = useRef(0)
+  // How far into the current unit the drill is, so a change of pace resumes it.
+  const progressRef = useRef(0)
 
-  const unitMs = mining?.unitMs ?? 30000
+  const unitMs = paced(mining?.unitMs ?? 30000, fast)
 
   useEffect(() => {
     if (!mining) return
+    progressRef.current = 0
     setProgress(0)
     // A new operation starts from nothing: without this the tally carried over
     // and the second site opened claiming the first one's haul.
     countRef.current = 0
     setCount(0)
+  }, [mining])
+
+  useEffect(() => {
+    if (!mining) return
     let raf = 0
-    let start = performance.now()
+    let start = performance.now() - progressRef.current * unitMs
     let cancelled = false
     const tick = (): void => {
       if (cancelled) return
       const p = Math.min(1, (performance.now() - start) / unitMs)
+      progressRef.current = p
       setProgress(p)
       if (p >= 1) {
         mineTick()
@@ -46,6 +57,7 @@ export function MiningOverlay(): React.JSX.Element | null {
         countRef.current += 1
         setCount(countRef.current)
         start = performance.now()
+        progressRef.current = 0
         setProgress(0)
       }
       raf = requestAnimationFrame(tick)
@@ -84,6 +96,7 @@ export function MiningOverlay(): React.JSX.Element | null {
           {t('mining.session')}: {count} × {label}
         </div>
 
+        <PaceButton />
         <button className="btn btn-sm warp-skip" onClick={stopMining}>
           ⏹ {t('mining.stop')}
         </button>

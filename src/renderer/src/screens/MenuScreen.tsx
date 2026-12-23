@@ -11,6 +11,9 @@ export function MenuScreen(): React.JSX.Element {
   const loadGame = useGameStore((s) => s.loadGame)
   const listSaves = useGameStore((s) => s.listSaves)
   const [name, setName] = useState('Jameson')
+  // Optional: the number a galaxy grows from. The same code is the same chart,
+  // so a good one can be flown again or passed on. Blank is a fresh one.
+  const [seed, setSeed] = useState('')
   const [hasAutoSave, setHasAutoSave] = useState(false)
   const [hasAnySave, setHasAnySave] = useState(false)
   const [showSaves, setShowSaves] = useState(false)
@@ -30,7 +33,10 @@ export function MenuScreen(): React.JSX.Element {
   }, [listSaves, showSaves])
 
   const start = (): void => {
-    startNewGame({ commanderName: name.trim() || 'Jameson' })
+    startNewGame({
+      commanderName: name.trim() || 'Jameson',
+      seed: seed === '' ? undefined : Number(seed) >>> 0
+    })
   }
 
   // Arms the question when there is something to lose, and never answers it:
@@ -58,11 +64,22 @@ export function MenuScreen(): React.JSX.Element {
             ▶ {t('menu.continue')}
           </button>
         )}
-        <span className="field-label">{t('menu.commanderName')}</span>
+        <label className="field-label" htmlFor="commander-name">{t('menu.commanderName')}</label>
         <input
+          id="commander-name"
           value={name}
           maxLength={20}
           onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && onStart()}
+        />
+        <label className="field-label" htmlFor="galaxy-code">{t('menu.galaxyCode')}</label>
+        <input
+          id="galaxy-code"
+          value={seed}
+          inputMode="numeric"
+          maxLength={10}
+          placeholder={t('menu.galaxyCodeRandom')}
+          onChange={(e) => setSeed(e.target.value.replace(/\D/g, ''))}
           onKeyDown={(e) => e.key === 'Enter' && onStart()}
         />
         {confirmNew ? (

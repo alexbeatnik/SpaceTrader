@@ -24,12 +24,14 @@ export function CrewIncidentModal(): React.JSX.Element | null {
     <div className="overlay">
       <div className="modal modal-narrow">
         <h2>
-          {ICON[incident.role] ?? '⚠'} {t(incident.titleKey)}
+          {(incident.role && ICON[incident.role]) ?? '⚠'} {t(incident.titleKey)}
         </h2>
         <p style={{ marginTop: 10 }}>{renderMessage(incident.bodyKey, incident.params)}</p>
-        <div className="screen-sub" style={{ marginTop: 12 }}>
-          {t('crew.incident.blame', { role: t(`role.${incident.role}`) })}
-        </div>
+        {incident.role && (
+          <div className="screen-sub" style={{ marginTop: 12 }}>
+            {t('crew.incident.blame', { role: t(`role.${incident.role}`) })}
+          </div>
+        )}
         <button className="btn btn-primary btn-block" style={{ marginTop: 16 }} onClick={dismiss}>
           {t('encounter.action.continue')}
         </button>

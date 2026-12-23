@@ -64,6 +64,7 @@ export function AmountModal({
             min={0}
             max={max}
             value={amount}
+            aria-label={t('common.qty')}
             onChange={(e) => setAmount(clamp(Number(e.target.value)))}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && amount > 0) onConfirm(amount)

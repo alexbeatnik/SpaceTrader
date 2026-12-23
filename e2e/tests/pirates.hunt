@@ -1,0 +1,24 @@
+@title: pirates
+@context: Raiders stop a laden ship mid-jump. Handing over the cargo ends it, and the jump goes on.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+@var: {galaxy} = 23
+@var: {home} = Kaylon
+@var: {target} = Deneva
+
+STEP 1: Fly a full hold into trouble
+    USE Menu.NewVoyage
+    USE Voyage.FillHoldWithWater
+    USE Voyage.Jump
+    WAIT FOR 'Surrender the cargo' to be visible
+
+STEP 2: Give it up
+    CLICK the 'Surrender the cargo' button
+    VERIFY that '0/10' is present
+    CLICK the 'Continue' button
+
+STEP 3: Make port
+    WAIT FOR 'Warp jump in progress' to be hidden
+    VERIFY that 'Deneva · System map' is present
+
+DONE.

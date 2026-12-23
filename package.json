@@ -1,6 +1,6 @@
 {
   "name": "space-trader",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Space Trader — a modern remake of Pieter Spronck's classic trading game",
   "author": "alexbeatnik",
   "license": "Apache-2.0",
@@ -20,6 +20,7 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "cd e2e && manul run tests/ --workers 4",
     "dist": "npm run build && electron-builder",
     "dist:portable": "npm run build && electron-builder --win portable"
   },

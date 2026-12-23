@@ -34,6 +34,9 @@ export function QuestOfferModal(): React.JSX.Element | null {
   const missing = supply ? questSupplyMissing(game, offer) : 0
   const unit = supply ? questSupplyUnitPrice(game, supply.good) : 0
   const supplyCost = missing * unit
+  // A supply contract is handed back to the planet that posted it, which has
+  // none to sell and would not count what it did.
+  const dueHere = offer.targetSystem === game.currentSystem
   const canBuySupplies =
     missing > 0 && supplyCost <= game.credits && missing <= freeCargoBays(game.ship)
 
@@ -55,7 +58,8 @@ export function QuestOfferModal(): React.JSX.Element | null {
           <div className="kv">
             <span className="k">{t('quest.supplies')}</span>
             <span className="v">
-              {missing} × {goodName(supply.good)} · {fmt(supplyCost)} {t('common.cr')}
+              {missing} × {goodName(supply.good)}
+              {!dueHere && ` · ${fmt(supplyCost)} ${t('common.cr')}`}
             </span>
           </div>
         )}
@@ -69,7 +73,7 @@ export function QuestOfferModal(): React.JSX.Element | null {
           </button>
         </div>
 
-        {supply && missing > 0 && (
+        {supply && missing > 0 && !dueHere && (
           <button
             className="btn btn-block"
             style={{ marginTop: 10 }}
@@ -79,7 +83,12 @@ export function QuestOfferModal(): React.JSX.Element | null {
             🛒 {t('quest.acceptAndBuy')} · {fmt(supplyCost)} {t('common.cr')}
           </button>
         )}
-        {supply && missing > 0 && !canBuySupplies && (
+        {supply && dueHere && (
+          <div className="screen-sub" style={{ marginTop: 10, marginBottom: 0 }}>
+            {t('quest.sourceElsewhere')}
+          </div>
+        )}
+        {supply && missing > 0 && !dueHere && !canBuySupplies && (
           <div className="screen-sub" style={{ marginTop: 6, marginBottom: 0 }}>
             {supplyCost > game.credits ? t('error.notEnoughCredits') : t('error.cannotBuy')}
           </div>

@@ -163,6 +163,7 @@ export const en = {
     hire: 'Hire',
     fire: 'Dismiss',
     noQuarters: 'No free berths',
+    wagesShort: 'Days of wages your credits will cover: {days}. An unpaid crew leaves.',
     passengers: 'Passengers aboard (a cabin each)',
     aboard: 'Hands aboard',
     minimum: 'minimum',
@@ -194,6 +195,10 @@ export const en = {
     },
     incident: {
       blame: 'Cause: the {role} station was not properly manned.',
+      walkout: {
+        title: 'The crew walks out',
+        body: 'You could not cover the daily wages of {wages} cr. Hired hands who left the ship: {count}.'
+      },
       fire: {
         title: 'Electrical fire',
         body: 'A power conduit went up. You spent a day adrift fighting the fire: {qty} × {good} burned and the hull took {dmg} damage.',
@@ -326,6 +331,8 @@ export const en = {
     continue: 'Continue',
     settings: 'Settings',
     commanderName: 'Commander name',
+    galaxyCode: 'Galaxy code',
+    galaxyCodeRandom: 'random',
     startGame: 'Start the journey',
     overwriteWarning: 'This replaces your autosave. Start a new voyage?',
     language: 'Language',
@@ -459,6 +466,8 @@ export const en = {
     embargoHint: 'This planet is waiting on your delivery of it — there is none to buy. Bring it in from elsewhere.',
     notWanted: 'not wanted',
     illegal: 'illegal good',
+    bestBuyer: '{system} paid {price} · {distance} pc',
+    bestBuyerHint: 'The best price you have seen for this within a full tank. Prices move between visits.',
     emptyHold: 'Your cargo hold is empty',
     buyAmount: 'How much {good} to buy?',
     sellAmount: 'How much {good} to sell?',
@@ -467,6 +476,8 @@ export const en = {
     questNeedFor: 'Wanted at: {systems}'
   },
   shipyard: {
+    crewLeft: 'No berth, would stay here: {count}',
+    robotsTradedIn: 'Androids traded in: {count}, {amount} cr',
     title: 'Shipyard',
     fuel: 'Fuel',
     fuelPrice: 'Fuel price',
@@ -510,7 +521,8 @@ export const en = {
     noClaim: 'No-claim discount',
     buyInsurance: 'Buy insurance',
     cancelInsurance: 'Cancel insurance',
-    needPod: 'Requires an escape pod'
+    needPod: 'Requires an escape pod',
+    premium: 'Daily premium'
   },
   record: {
     title: 'Standing & record',
@@ -539,6 +551,8 @@ export const en = {
     range: 'Range',
     distance: 'Distance',
     fuelNeeded: 'Fuel needed',
+    hazard: 'Black hole risk',
+    hazardOdds: '{risk}% · {escape}% to pull clear',
     warp: 'Warp jump',
     inRange: 'In range',
     outOfRange: 'Out of range',
@@ -560,7 +574,9 @@ export const en = {
     jumping: 'Warp jump in progress',
     impulse: 'Crossing the system on impulse',
     wormhole: 'Falling through the wormhole',
-    skip: 'Skip'
+    skip: 'Skip',
+    speedUp: 'Speed up ×{times}',
+    normalSpeed: 'Normal speed'
   },
   escort: {
     title: 'Convoy escort',
@@ -757,6 +773,7 @@ export const en = {
       clean: 'Inspection complete. No illegal goods found.',
       impound: 'Contraband found! Confiscated and fined {fine} cr.',
       incorruptible: 'These officers are incorruptible.',
+      assault: 'You have opened fire on the law. The inspection is off, and so is any talk of a bribe.',
       bribed: 'Bribe accepted ({amount} cr). You are waved through.',
       arrested: 'You are arrested. Fine of {fine} cr.',
       hidden: 'The hidden compartment held — the contraband went unnoticed.'
@@ -817,6 +834,8 @@ export const en = {
     plunderedTrader: 'You plundered a trader ({qty} units).',
     crewLeft: 'You could not pay your crew — they left you.',
     crewLeftBehind: '{count} of your crew had no berth on the new ship and stayed behind.',
+    robotsTradedIn: 'Androids with no berth on the new ship were traded in: {count}, for {amount} cr.',
+    podTowed: 'A rescue tender towed your pod to {system}, the nearest port your new ship can leave.',
     mined: 'Mined {amount} {good}.',
     minedFuel: 'Scooped {amount} pc of fuel.',
     minedBonus: 'Struck a rare find: {good}!',

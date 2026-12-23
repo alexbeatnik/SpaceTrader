@@ -1,0 +1,27 @@
+@title: saves
+@context: A slot is written, asks before it is overwritten, and the autosave survives a reload.
+@tags: smoke
+@import: * from '../lib/env.hunt'
+@var: {galaxy} = 42
+@var: {home} = Hamlet
+
+STEP 1: Save to a slot
+    USE Menu.NewVoyage
+    CLICK the 'Saves' button
+    CLICK the 'Save' button NEAR 'Slot 1'
+    VERIFY that 'Game saved to slot 1.' is present
+
+STEP 2: Writing over it asks first
+    CLICK the 'Save' button NEAR 'Slot 1'
+    VERIFY that 'Overwrite?' is present
+    CLICK the 'No' button
+    VERIFY that 'Overwrite?' is NOT present
+
+STEP 3: Reload and continue
+    USE Voyage.FillHoldWithWater
+    NAVIGATE to '{site}/'
+    CLICK the 'Continue' button
+    VERIFY that '10/10' is present
+    VERIFY that 'Hamlet · System map' is present
+
+DONE.

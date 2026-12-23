@@ -1,3 +1,4 @@
+import { resolve } from 'path'
 import { defineConfig } from 'vitest/config'
 
 /**
@@ -7,9 +8,9 @@ import { defineConfig } from 'vitest/config'
  * rather than a failure. This file exists to keep the runner rooted at the
  * repository, where the engine, i18n, save-format and save-store suites live.
  *
- * The test files import each other by relative path, so no aliases are needed
- * here; adding them would only create a second place for the build and the
- * suite to disagree.
+ * Test files import each other by relative path. The aliases are here for the
+ * store suite alone: `gameStore.ts` is renderer code and imports through them.
+ * They must match `vite.config.mts`.
  *
  * **The `.mts` extension is load-bearing.** `package.json` has no
  * `"type": "module"` and must not get one (Electron's main and preload are
@@ -21,6 +22,14 @@ import { defineConfig } from 'vitest/config'
  * config simply stops being type-checked.
  */
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@': resolve('src/renderer/src'),
+      '@game': resolve('src/game'),
+      '@i18n': resolve('src/i18n'),
+      '@shared': resolve('src/shared')
+    }
+  },
   test: {
     include: ['src/**/*.test.ts']
   }

@@ -33,17 +33,17 @@ Headless Vitest over `src/**/*.test.ts` — the authoritative check for game
 logic, always runnable even without a display. Coverage spans trading & pricing,
 planet economies, exotic resource goods, crew, equipment & hull upgrades, quests
 (board, manual turn-in, supplies), fleets & encounter kinds, mining, and warp,
-plus the save format, the shared write queue and locale parity.
+plus the save format, the shared write queue, locale parity and the store.
 When you add or change engine behavior, add/extend a test here.
 
-**Check the run collected 5 test files.** `vitest.config.mts` exists only to stop
+**Check the run collected 6 test files.** `vitest.config.mts` exists only to stop
 the runner adopting the root `vite.config.mts`, which is rooted at `src/renderer`
 and holds no tests. Without it the suite reports "no test files" — an exit code
 that looks like a config slip, not a red suite. The `.mts` extension keeps the
 config off Vite's deprecated CJS Node API; a clean run has no warning above the
 first test line.
 
-The current baseline is 5 test files and 231 tests (one of them,
+The current baseline is 6 test files and 254 tests (one of them,
 `playthrough.test.ts`, flies ~110 whole careers and takes several seconds); a different count is not
 automatically a failure, but investigate unexpected collection changes.
 
@@ -82,6 +82,13 @@ Notes:
 - A `Renderer process crashed` / `Network service crashed` message in a headless
   sandbox is environmental, not a code bug — rely on steps 1–3 there.
 - Electron main/preload are CommonJS by design; do not add `"type": "module"`.
+
+### Browser scenarios
+
+With `manul` on the PATH and `npm run dev:web -- --port 5173 --strictPort`
+running, `npm run test:e2e` plays the seven hunts in `e2e/tests/`. Run it for any
+change to a screen, a modal or the store; if `manul` is missing, say it was
+skipped.
 
 ## 6. Android APK (when the change touches layout, storage or the platform layer)
 
