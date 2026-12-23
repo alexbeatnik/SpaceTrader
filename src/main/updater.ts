@@ -1,4 +1,4 @@
-import { app, ipcMain, type BrowserWindow } from 'electron'
+import { app, ipcMain, shell, type BrowserWindow } from 'electron'
 import electronUpdater from 'electron-updater'
 import type { UpdateStatus } from '../shared/updates'
 
@@ -19,6 +19,14 @@ export type { UpdateStatus }
 // electron-updater ships as CommonJS with a default export; main is bundled as
 // CJS too, so the named import has to come off the default object.
 const { autoUpdater } = electronUpdater
+
+/**
+ * macOS replaces an app only when both copies carry the same Apple developer
+ * signature, and this one has none, so the Mac build can find a new version but
+ * never install it. It says so and opens the download page instead.
+ */
+const canInstall = process.platform !== 'darwin'
+const RELEASES_URL = 'https://github.com/alexbeatnik/SpaceTrader/releases/latest'
 
 let status: UpdateStatus = { state: 'idle' }
 let target: BrowserWindow | null = null
@@ -51,13 +59,15 @@ export function setupUpdater(window: BrowserWindow, flush: () => Promise<void>):
   if (initialized) return
   initialized = true
 
-  autoUpdater.autoDownload = true
+  autoUpdater.autoDownload = canInstall
   // Swap the installed build on quit rather than yanking the player out of a run.
-  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.autoInstallOnAppQuit = canInstall
 
   autoUpdater.on('checking-for-update', () => publish({ state: 'checking' }))
   autoUpdater.on('update-not-available', () => publish({ state: 'current' }))
-  autoUpdater.on('update-available', (info) => publish({ state: 'available', version: info.version }))
+  autoUpdater.on('update-available', (info) =>
+    publish({ state: canInstall ? 'available' : 'manual', version: info.version })
+  )
   autoUpdater.on('download-progress', (p) =>
     publish({
       state: 'downloading',
@@ -82,6 +92,8 @@ export function setupUpdater(window: BrowserWindow, flush: () => Promise<void>):
 function asStatus(err: unknown): UpdateStatus {
   const message = err instanceof Error ? err.message : String(err)
   if (/no published versions/i.test(message)) return { state: 'current' }
+  // Releases up to 0.2.2 carry no Mac build, so there is nothing newer for a Mac.
+  if (!canInstall && /cannot find latest-mac\.yml/i.test(message)) return { state: 'current' }
   return { state: 'error', message }
 }
 
@@ -107,6 +119,10 @@ function registerIpc(): void {
     return status
   })
   ipcMain.handle('update:install', async () => {
+    if (status.state === 'manual') {
+      await shell.openExternal(RELEASES_URL)
+      return true
+    }
     if (status.state !== 'ready') return false
 
     // quitAndInstall spawns setup.exe first and only then asks the app to quit,

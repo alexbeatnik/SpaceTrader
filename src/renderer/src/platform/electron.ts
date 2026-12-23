@@ -20,6 +20,7 @@ export function createElectronPlatform(): Platform {
       flush: () => Promise.resolve()
     },
     updates: {
+      automatic: api.updatesItself,
       status: () => api.updateStatus(),
       check: () => api.checkForUpdate(),
       install: () => api.installUpdate(),

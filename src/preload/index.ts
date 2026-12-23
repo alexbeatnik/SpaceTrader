@@ -17,6 +17,8 @@ const api = {
   setKeepAwake: (on: boolean): Promise<boolean> => ipcRenderer.invoke('power:keepAwake', on),
 
   // --- Self-update ---
+  /** False on macOS, where an unsigned app cannot replace itself. */
+  updatesItself: process.platform !== 'darwin',
   updateStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:status'),
   checkForUpdate: (): Promise<UpdateStatus> => ipcRenderer.invoke('update:check'),
   installUpdate: (): Promise<boolean> => ipcRenderer.invoke('update:install'),

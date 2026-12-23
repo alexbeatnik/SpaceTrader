@@ -128,6 +128,10 @@ using the app icon in `build/icon.ico`. On Windows this can fail extracting the
 `AGENTS.md` (pre-extract the archive excluding the macOS `darwin` folder). Code
 signing is skipped (no cert), so the installer is unsigned.
 
+On a Mac, `npm run dist:mac` produces `release/SpaceTrader-<version>-mac.dmg`, a
+universal app with an ad-hoc signature. Check it with
+`codesign --verify --deep --strict` and launch it once.
+
 ## Reporting
 
 Report exactly what passed and what failed with the real output. Do not claim the

@@ -22,6 +22,7 @@
     "test:watch": "vitest",
     "test:e2e": "cd e2e && manul run tests/ --workers 4",
     "dist": "npm run build && electron-builder",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:portable": "npm run build && electron-builder --win portable"
   },
   "repository": {
@@ -50,6 +51,19 @@
       "out/**/*",
       "package.json"
     ],
+    "afterPack": "build/adhoc-sign.cjs",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": "universal"
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.games",
+      "hardenedRuntime": false,
+      "artifactName": "SpaceTrader-${version}-mac.${ext}"
+    },
     "win": {
       "target": [
         "nsis"

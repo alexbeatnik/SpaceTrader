@@ -1,15 +1,16 @@
 name: Release
 
-# Builds the Windows installer, the portable exe and the Android APK, and
-# publishes all three as a GitHub Release whenever the version in package.json
+# Builds the Windows installer, the portable exe, the macOS disk image and the
+# Android APK, and publishes them all as a GitHub Release whenever the version in package.json
 # changes on main. Safe to run on every push: it no-ops if a release for the
 # current version already exists. Can also be triggered manually to (re)build
 # and publish the current version.
 #
-# Three jobs rather than one. The version check is split out so neither build
+# Four jobs rather than one. The version check is split out so neither build
 # starts for a version that is already released, and the APK is built on Linux
 # — the Android SDK is preinstalled there, and the Windows runner has no
 # business compiling it just because that is where electron-builder has to run.
+# The disk image needs macOS: hdiutil and codesign exist nowhere else.
 on:
   push:
     branches: [main]
@@ -135,9 +136,45 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  macos:
+    name: macOS disk image
+    needs: check
+    if: needs.check.outputs.skip == 'false'
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # One universal app for Intel and Apple silicon. There is no certificate:
+      # build/adhoc-sign.cjs signs it just enough for macOS to run it.
+      - name: Package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npm run dist:mac
+
+      # latest-mac.yml is what the Mac build reads to notice a new version.
+      - name: Upload disk image for the release job
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: |
+            release/SpaceTrader-${{ needs.check.outputs.version }}-mac.dmg
+            release/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 1
+
   release:
     name: Windows build and publish
-    needs: [check, android]
+    needs: [check, android, macos]
     if: needs.check.outputs.skip == 'false'
     runs-on: windows-latest
     steps:
@@ -202,6 +239,12 @@ jobs:
           name: android-apk
           path: release
 
+      - name: Download the disk image
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-dmg
+          path: release
+
       - name: Create tag and GitHub Release
         shell: pwsh
         env:
@@ -212,13 +255,15 @@ jobs:
           $portable = "release/SpaceTrader-$version-portable.exe"
           $latest = "release/latest.yml"
           $apk = "release/SpaceTrader-$version-debug.apk"
+          $dmg = "release/SpaceTrader-$version-mac.dmg"
+          $latestMac = "release/latest-mac.yml"
           # The updater asks for "<installer>.blockmap" on both the installed
           # version and the new one so it can download only the parts that
           # changed. A release without it still updates - it just falls back to
           # pulling all 80-odd MB again, every time, for a build that usually
           # differs by a few hundred KB.
           $blockmap = "$setup.blockmap"
-          foreach ($f in @($setup, $blockmap, $portable, $latest, $apk)) {
+          foreach ($f in @($setup, $blockmap, $portable, $latest, $apk, $dmg, $latestMac)) {
             if (-not (Test-Path $f)) {
               Write-Error "Expected artifact not found: $f"
               exit 1
@@ -231,6 +276,6 @@ jobs:
             Write-Error "latest.yml points at '$expected' but the installer is '$(Split-Path $setup -Leaf)' - the updater would 404."
             exit 1
           }
-          gh release create "${{ needs.check.outputs.tag }}" $setup $blockmap $portable $latest $apk `
+          gh release create "${{ needs.check.outputs.tag }}" $setup $blockmap $portable $latest $apk $dmg $latestMac `
             --title "${{ needs.check.outputs.tag }}" `
             --generate-notes

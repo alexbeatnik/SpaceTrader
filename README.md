@@ -233,6 +233,20 @@ If you would rather update manually, just run the new installer:
 To remove the game, use *Settings → Apps → Space Trader*. If you also want the
 saves gone, delete `%APPDATA%\space-trader\` by hand.
 
+## Installing & updating (macOS)
+
+Download `SpaceTrader-<version>-mac.dmg` from the
+[Releases](https://github.com/alexbeatnik/SpaceTrader/releases) page, open it and
+drag **Space Trader** into **Applications**. One app covers both Intel and Apple
+silicon.
+
+- The build has **no Apple developer certificate**, so macOS blocks the first
+  launch. Open *System Settings → Privacy & Security* and choose *Open Anyway*.
+- **Updates are by hand.** The **About** tab says when a new version is out and
+  opens the download page; replace the app in Applications with the new one.
+- **Your saves are kept** in `~/Library/Application Support/space-trader/saves/`,
+  outside the app, so replacing it never touches them.
+
 ## Installing (Android)
 
 Download `SpaceTrader-<version>-debug.apk` from the
@@ -316,6 +330,7 @@ npm run test:e2e   # drive the game in a browser (needs Manul, see below)
 npm run build      # production desktop build into out/
 npm run build:web  # production web bundle into dist-web/
 npm run dist       # package a distributable (electron-builder)
+npm run dist:mac   # the macOS disk image (on a Mac only)
 ```
 
 Before opening a pull request, run `npm run typecheck`, `npm test`, `npm run

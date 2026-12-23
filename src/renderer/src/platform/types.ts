@@ -26,10 +26,13 @@ export interface SavesPort {
   flush(): Promise<void>
 }
 
-/** Self-update, on hosts that install their own new versions. */
+/** Updates, on hosts where looking for a new version is the game's own job. */
 export interface UpdatesPort {
+  /** False where a new version can be found but the player must install it. */
+  automatic: boolean
   status(): Promise<UpdateStatus>
   check(): Promise<UpdateStatus>
+  /** Apply a ready update, or open the download page where that is manual. */
   install(): Promise<boolean>
   /** Subscribe to progress; returns an unsubscribe function. */
   subscribe(cb: (status: UpdateStatus) => void): () => void

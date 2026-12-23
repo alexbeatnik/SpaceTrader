@@ -215,6 +215,19 @@ things are load-bearing and easy to break:
   only the changed blocks. Releases 0.1.0–0.1.8 shipped without it, so every
   update quietly re-downloaded all 80 MB.
 
+**macOS finds updates but cannot install them.** Squirrel.Mac replaces an app only
+when both copies carry the same developer signature, and there is no certificate.
+So on darwin `autoDownload` is off, a new version is reported as `manual`, and
+`update:install` opens the releases page; `platform.updates.automatic` picks the
+copy. The Mac build reads `latest-mac.yml`, which the release job must upload
+beside the dmg.
+
+**The Mac app must be ad-hoc signed.** electron-builder signs nothing without a
+certificate, and Apple silicon will not run Electron's broken original signature.
+`build/adhoc-sign.cjs` (`afterPack`) does it on the merged universal app. Keep
+`hardenedRuntime` off while there is no certificate: with it, an ad-hoc signed
+app may not load its own frameworks.
+
 `setupUpdater` no-ops when `!app.isPackaged` (electron-updater throws rather
 than skipping), so a dev run reports `unsupported` instead of failing.
 

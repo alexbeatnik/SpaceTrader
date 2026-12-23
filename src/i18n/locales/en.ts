@@ -54,7 +54,11 @@ export const en = {
     error: 'Could not check for updates. Check your connection and try again.',
     unsupported: 'Updates only apply to an installed copy — this build runs from source.',
     check: 'Check for updates',
-    restart: 'Restart and install'
+    restart: 'Restart and install',
+    blurbManual:
+      'Space Trader checks its GitHub releases for new versions. On a Mac you install them yourself: download the new version and replace the app in Applications. Your saves are kept.',
+    manual: 'Version {version} is out.',
+    download: 'Open the download page'
   },
   about: {
     title: 'About Space Trader',
